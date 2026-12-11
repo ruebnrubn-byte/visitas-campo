@@ -1014,7 +1014,7 @@ document.addEventListener('toggle',ev=>{const d=ev.target;if(!d.classList)return
    NUBE: envío a Google Sheets (Apps Script) y app instalable
    Para conectar: pega abajo la dirección de la aplicación web de Apps Script
    ===================================================================== */
-const SYNC_URL='https://docs.google.com/spreadsheets/d/1_3zL_jDSBLMHFbLcXHkLR7MSsMCxj7A5Z8GVj_DYyHc/edit?gid=0#gid=0';
+const SYNC_URL='https://script.google.com/macros/s/AKfycbwA7eWrYJDm3FvFBil4YR0J9vZxlLaRxMvLD6cunp_lCUsVdF7V3WICMRf4dxFssWrk/exec';
 const SYNC_OK=/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(SYNC_URL);
 db.sync=Object.assign({codigo:'',nombre:'',fotos:{},delQ:[],last:0,err:''},db.sync||{});
 let syncing=false,syncT=null;
