@@ -176,6 +176,13 @@ details.lsec .sum{flex:1;min-width:0}details.lsec .sum b{display:block;font-size
 h3.ch{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--g2);margin:18px 0 6px;padding-top:12px;border-top:1px dashed var(--bd)}
 .crow{border:1px solid var(--bd);border-radius:10px;padding:4px 10px 10px;margin:8px 0;background:#fafcfa}.crow .btn{margin-top:8px}
 .ctab td,.ctab th{white-space:nowrap;text-align:left!important}.ctab tr.fsep td{border-top:2px solid var(--g)}
+.qg{margin:6px 0 8px}.qh,.qr{display:grid;gap:6px;align-items:start}.qd .qh,.qd .qr{grid-template-columns:78px 78px 1fr 1fr 46px}.qe .qh,.qe .qr{grid-template-columns:1fr 70px 300px 46px}
+.qh{font-size:12px;color:var(--mu);font-weight:600;padding:0 2px 3px}.qr{margin-bottom:6px}.qr input,.qr textarea{margin:0;padding:8px 9px;min-height:40px;font-size:15px}.qr textarea{resize:none;overflow:hidden;line-height:1.35}
+.qx{border:0;background:#fdecec;color:#b91c1c;border-radius:8px;height:40px;font-size:15px;cursor:pointer}.qx.armed{background:#b91c1c;color:#fff;font-size:10px;padding:0 2px;line-height:1.1}
+.qs{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;min-height:40px;background:#fff}.qs button{flex:1;border:0;background:#fff;font-size:13px;padding:4px 6px;cursor:pointer;color:var(--tx)}.qs button+button{border-left:1px solid var(--bd)}.qs button.on{background:var(--g);color:#fff;font-weight:600}
+.qtip{font-size:12px;margin-left:6px}
+@media (max-width:700px){.qh{display:none}.qd .qr{grid-template-columns:1fr 1fr 46px;border:1px solid var(--bd);border-radius:10px;padding:6px;background:#fafcfa}.qd .qr textarea{grid-column:1/-1}.qd .qr .qx{grid-row:1;grid-column:3}
+.qe .qr{grid-template-columns:1fr 70px 46px;border:1px solid var(--bd);border-radius:10px;padding:6px;background:#fafcfa}.qe .qr .qs{grid-column:1/-1;grid-row:2}.qe .qr .qx{grid-row:1;grid-column:3}.qtip{display:none}}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.fchip{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 13px;font-size:14px;color:var(--tx);cursor:pointer}.fchip b{display:inline-block;min-width:18px;margin-right:2px;color:var(--g)}.fchip.on{background:var(--g);color:#fff;border-color:var(--g)}.fchip.on b{color:#fff}
 @media (min-width:900px){.fbar{position:sticky;top:66px;z-index:4;box-shadow:0 4px 12px rgba(0,0,0,.08)}}
 .fhead{border-left:5px solid var(--g);background:#f4f8f5;margin-top:18px}.fhead label{margin-top:12px}
@@ -366,7 +373,7 @@ function render(){
   }
   if(comView&&!cur){t.hidden=true;document.body.classList.add('comv');
     h.innerHTML=`<button data-act="comclose" aria-label="Volver">‹</button><h1>Comité MIPE<small>${comTab==='edit'||comTab==='prev'?(curCom()?wLab(curCom().wk):''):'Citación, actas y metas de incidencia'}</small></h1><span class="saved" id="sv">✓ Guardado</span>`;
-    m.innerHTML=comTab==='prev'?comPrevHTML():comHTML();if(!comKeep)window.scrollTo(0,0);comKeep=false;return}
+    m.innerHTML=comTab==='prev'?comPrevHTML():comHTML();growAll();if(!comKeep)window.scrollTo(0,0);comKeep=false;return}
   document.body.classList.remove('comv');
   if(fincaView&&!cur){
     t.hidden=true;
@@ -934,6 +941,7 @@ const UMB0={'Trips adultos':6,'Polvoso activo total':5,'Acaros total':25,'Vellos
 const MC=['anio','sem','finca','cultivo','blanco','inc','umbral','tend','d1','d4','pa','aud','manager','ial','num','mayor'];
 const MI=Object.fromEntries(MC.map((k,i)=>[k,i]));
 const ESTG={ejec:'En ejecución',hecha:'Ejecutada',prog:'Programada (futura)'};
+const ESTS={ejec:'En ejecución',hecha:'Ejecutada',prog:'Futura'};
 let comKeep=false;
 let comView=null,comTab='cita',comSel=null,comWk=null,comFil={f:'',k:''};
 const MP=()=>db.mipe||(db.mipe={rows:[],umbrales:{...UMB0},orden:{},comites:[],carga:null});
@@ -1099,21 +1107,17 @@ function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTM
     const blq=it.bloques.map((b,j)=>{const p=b.b?pb.find(x=>nk(x.b)===nk(b.b)):null;const pi=p?pNum(p.inc):null,ci=pNum(b.inc);
       const cmp=b.b&&pv?(p?`<span class="muted">repite · antes ${p.inc||'—'}% → ahora ${b.inc||'—'}% ${pi&&ci?arrow(pi.v,ci.v):''}</span>`:'<span class="muted">nuevo en el top 3</span>'):'';
       return `<div class="row3" style="align-items:end"><div><label>Bloque ${j+1}</label><input data-cm="items.${k}.bloques.${j}.b" value="${esc(b.b)}"></div><div><label>% incidencia</label><input data-cm="items.${k}.bloques.${j}.inc" value="${esc(b.inc)}" inputmode="decimal"></div><div style="padding-bottom:10px">${cmp}</div></div>`}).join('');
-    const diag=it.diag.map((d,j)=>`<div class="crow"><div class="row"><div><label>Bloque</label><input data-cm="items.${k}.diag.${j}.bloque" value="${esc(d.bloque)}"></div><div><label>% lista de chequeo</label><input data-cm="items.${k}.diag.${j}.lc" value="${esc(d.lc)}" inputmode="decimal" placeholder="${ll?String(ll.pct).replace('.',','):''}"></div></div>
-      <label>Punto a mejorar</label><textarea data-cm="items.${k}.diag.${j}.mejora" style="min-height:56px">${esc(d.mejora)}</textarea>
-      <label>Compromiso para la siguiente semana</label><textarea data-cm="items.${k}.diag.${j}.comp" style="min-height:56px">${esc(d.comp)}</textarea>
-      <button type="button" class="btn sm dang" data-act="cmdel" data-p="items.${k}.diag.${j}">Quitar</button></div>`).join('');
-    const gest=it.gest.map((g,j)=>`<div class="crow"><label>Acción</label><textarea data-cm="items.${k}.gest.${j}.acc" style="min-height:52px">${esc(g.acc)}</textarea>
-      <div class="row"><div><label>Semana de ejecución</label><input data-cm="items.${k}.gest.${j}.sem" value="${esc(g.sem)}" placeholder="Ej.: 51"></div><div><label>Estado</label><select data-cm="items.${k}.gest.${j}.est">${Object.entries(ESTG).map(([a,b])=>`<option value="${a}" ${g.est===a?'selected':''}>${b}</option>`).join('')}</select></div></div>
-      <button type="button" class="btn sm dang" data-act="cmdel" data-p="items.${k}.gest.${j}">Quitar</button></div>`).join('');
+    const ta=(p,v,ph)=>`<textarea class="grow" rows="1" data-cm="${p}" placeholder="${ph}">${esc(v)}</textarea>`;
+    const diag=`<div class="qg qd"><div class="qh"><span>Bloque</span><span>% lista</span><span>Punto a mejorar</span><span>Compromiso para la siguiente semana</span><span></span></div>`+it.diag.map((d,j)=>`<div class="qr" data-row="items.${k}.diag.${j}"><input data-cm="items.${k}.diag.${j}.bloque" value="${esc(d.bloque)}" placeholder="Bloque" inputmode="numeric"><input data-cm="items.${k}.diag.${j}.lc" value="${esc(d.lc)}" inputmode="decimal" placeholder="${ll?String(ll.pct).replace('.',','):'% lista'}">${ta(`items.${k}.diag.${j}.mejora`,d.mejora,'Punto a mejorar')}${ta(`items.${k}.diag.${j}.comp`,d.comp,'Compromiso')}<button type="button" class="qx" data-act="cmdel" data-p="items.${k}.diag.${j}" title="Quitar fila">✕</button></div>`).join('')+`</div>`;
+    const gest=`<div class="qg qe"><div class="qh"><span>Acción</span><span>Semana</span><span>Estado</span><span></span></div>`+it.gest.map((g,j)=>`<div class="qr" data-row="items.${k}.gest.${j}">${ta(`items.${k}.gest.${j}.acc`,g.acc,'Acción de control o mitigación')}<input data-cm="items.${k}.gest.${j}.sem" value="${esc(g.sem)}" placeholder="Sem." inputmode="numeric"><div class="qs">${Object.entries(ESTG).map(([a,b])=>`<button type="button" class="${g.est===a?'on':''}" data-act="cmest" data-p="items.${k}.gest.${j}.est" data-v="${a}">${ESTS[a]}</button>`).join('')}</div><button type="button" class="qx" data-act="cmdel" data-p="items.${k}.gest.${j}" title="Quitar fila">✕</button></div>`).join('')+`</div>`;
     const res=o.w[nw];const mt=pNum(it.meta);
     return fh+`<div class="card cit" id="cit-${k}"><div class="cith"><span class="ord" style="background:#7b8780">${turnoDe(c.wk,it.finca)}.${sub}</span><div><b>${esc(it.finca)} · ${esc(it.blanco)}</b><br><span class="muted">${esc(it.cultivo)} · Umbral ${fP(u)}</span></div>
       <div class="cinc">${W.map(w=>`<span><small>S${wS(w)}</small><b style="color:${o.w[w]!=null&&u!=null&&o.w[w]>u?'#b91c1c':'inherit'}">${fP(o.w[w])}</b></span>`).join('')}</div></div>
      <h3 class="ch">2. Comportamiento histórico</h3>${spark(o,c.wk,u,it.meta)}
      <p class="muted" style="margin:6px 0 0">Top 3 de bloques con mayor incidencia${pv?' · comparado con el comité de la '+wLab(pv.c.wk):''}</p>${blq}
      <h3 class="ch">3. Diagnóstico</h3>${ll?`<p class="muted" style="margin:0">Última lista de chequeo de la finca: <b>${fpct(ll.pct)}</b> (${fdate(ll.fecha)}${ll.bloque?', bloque '+esc(ll.bloque):''})</p>`:''}${diag}
-     <button type="button" class="btn sm sec" data-act="cmadd" data-p="items.${k}.diag">＋ Agregar bloque al diagnóstico</button>
-     <h3 class="ch">4. Gestión: acciones de control y mitigación</h3>${gest}<button type="button" class="btn sm sec" data-act="cmadd" data-p="items.${k}.gest">＋ Agregar acción</button>
+     <button type="button" class="btn sm sec" data-act="cmadd" data-p="items.${k}.diag">＋ Fila</button> <span class="muted qtip">Enter pasa a la siguiente casilla · en la última crea otra fila · Shift+Enter salto de línea</span>
+     <h3 class="ch">4. Gestión: acciones de control y mitigación</h3>${gest}<button type="button" class="btn sm sec" data-act="cmadd" data-p="items.${k}.gest">＋ Fila</button>
      <h3 class="ch">5. Proyección: meta de incidencia para la ${wLab(nw).split(' · ')[0]}</h3>
      <div class="row" style="align-items:center"><div><label>Meta % incidencia</label><input data-cm="items.${k}.meta" value="${esc(it.meta)}" inputmode="decimal" placeholder="Ej.: 4"></div>
        <div>${res!=null&&mt?`<b style="color:${res<=mt.v?'#0f8a4f':'#b91c1c'}">Resultado ${wLab(nw).split(' · ')[0]}: ${fP(res)} · ${res<=mt.v?'✔ cumplió la meta':'✘ no cumplió'}</b>`:'<span class="muted">El resultado aparece cuando subas las incidencias de esa semana.</span>'}</div></div>
@@ -1157,6 +1161,18 @@ function citaText(wk){const C=citados(wk),W=w3(wk);let t=`*Comité MIPE – cita
   C.forEach((x,i)=>{if(i===0||C[i-1].turno!==x.turno)t+=`\n*${x.turno}. ${x.finca}*\n`;t+=`   • ${x.blanco} (${x.cultivo}): ${W.map(w=>fP(x.w[w])).join(' → ')} · umbral ${fP(x.umbral)}\n`});return t}
 function comPrevHTML(){const c=curCom();if(!c)return comListaHTML();
   return `<div class="btns noprint" style="margin:0 0 12px"><button class="btn" data-act="comprint">🖨 PDF / imprimir</button><button class="btn sec" data-act="compdf">⬇ Acta (.html)</button><button class="btn sec" data-act="ctab" data-v="edit">✏️ Seguir editando</button></div><div class="acta-wrap">${comActaHTML(c)}</div>`}
+
+function cmFocusRow(p){requestAnimationFrame(()=>{const r=document.querySelector(`.qr[data-row="${p}"]`);if(r){const f=r.querySelector('input,textarea');if(f){f.focus();r.scrollIntoView({block:'nearest'})}}growAll()})}
+function cmAdd(p){const c=curCom(),arr=getPath(c,p);arr.push(p.endsWith('diag')?{bloque:'',mejora:'',lc:'',comp:''}:{acc:'',sem:'',est:'prog'});c.upd=Date.now();save(true);comKeep=true;const y=scrollY;render();scrollTo(0,y);cmFocusRow(p+'.'+(arr.length-1))}
+function growTA(t){t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'}
+function growAll(){document.querySelectorAll('textarea.grow').forEach(growTA)}
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('grow'))growTA(e.target)});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;const r=t.closest&&t.closest('.qr');if(!r)return;
+  e.preventDefault();const fs=[...r.querySelectorAll('input,textarea')],i=fs.indexOf(t);
+  if(i<fs.length-1){fs[i+1].focus();return}
+  const p=r.dataset.row,base=p.slice(0,p.lastIndexOf('.')),j=+p.slice(p.lastIndexOf('.')+1),nx=document.querySelector(`.qr[data-row="${base}.${j+1}"]`);
+  if(nx){nx.querySelector('input,textarea').focus();return}
+  t.blur();cmAdd(base)});
 
 /* ===== Eventos ===== */
 const main=$('#main');
@@ -1255,7 +1271,8 @@ document.addEventListener('click',e=>{
     case 'comopen':comFil={f:'',k:''};comSel=b.dataset.id;comTab='edit';render();break;
     case 'comdel':if(arm(b)){MP().comites=MP().comites.filter(x=>x.id!==b.dataset.id);save(true);render();toast('Acta borrada')}break;
     case 'comsync':{const n=syncComite(curCom());save(true);render();toast(n?n+' citación(es) agregada(s)':'No hay citados nuevos')}break;
-    case 'cmadd':{const c=curCom(),arr=getPath(c,b.dataset.p);arr.push(b.dataset.p.endsWith('diag')?{bloque:'',mejora:'',lc:'',comp:''}:{acc:'',sem:'',est:'prog'});c.upd=Date.now();save(true);comKeep=true;const y=scrollY;render();scrollTo(0,y);break}
+    case 'cmadd':cmAdd(b.dataset.p);break;
+    case 'cmest':{const c=curCom();setPath(c,b.dataset.p,b.dataset.v);c.upd=Date.now();save(true);b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));break}
     case 'cmdel':if(arm(b)){const c=curCom(),p=b.dataset.p.split('.'),j=+p.pop();getPath(c,p.join('.')).splice(j,1);c.upd=Date.now();save(true);comKeep=true;const y=scrollY;render();scrollTo(0,y)}break;
     case 'comprev':comTab='prev';render();break;
     case 'cfil':comFil={f:b.dataset.f||'',k:b.dataset.k||''};render();{const e=$('.fbar'),h=$('header');if(e)scrollTo(0,e.getBoundingClientRect().top+scrollY-(h?h.offsetHeight:0)-8)}break;
