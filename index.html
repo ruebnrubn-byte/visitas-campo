@@ -175,7 +175,8 @@ details.lsec .sum{flex:1;min-width:0}details.lsec .sum b{display:block;font-size
 .cinc{display:flex;gap:6px}.cinc span{background:#f6f8f6;border-radius:8px;padding:4px 8px;text-align:center;font-size:13px}.cinc small{display:block;color:var(--mu);font-size:11px}
 h3.ch{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--g2);margin:18px 0 6px;padding-top:12px;border-top:1px dashed var(--bd)}
 .crow{border:1px solid var(--bd);border-radius:10px;padding:4px 10px 10px;margin:8px 0;background:#fafcfa}.crow .btn{margin-top:8px}
-.ctab td,.ctab th{white-space:nowrap;text-align:left!important}
+.ctab td,.ctab th{white-space:nowrap;text-align:left!important}.ctab tr.fsep td{border-top:2px solid var(--g)}
+.fhead{border-left:5px solid var(--g);background:#f4f8f5;margin-top:18px}.fhead label{margin-top:12px}
 header button.cloud{border-radius:999px;padding:6px 10px;font-size:13px;white-space:nowrap;font-weight:600}
 header button.cloud[data-s=warn]{background:#f2b84b;color:#3b2a00}header button.cloud[data-s=off]{opacity:.7}
 .btn[disabled]{opacity:.5}
@@ -1005,12 +1006,18 @@ function importMipe(file){
 /* ---------- citación ---------- */
 function citados(wk){const I=mIndex(),out=[];
   Object.entries(I).forEach(([k,o])=>{const v=o.w[wk];if(v==null)return;const u=umbralDe(o.meta.blanco,o.row[wk][6]);if(u==null)return;if(v>u)out.push({key:k,kid:kid(k),...o.meta,inc:v,umbral:u,w:o.w,row:o.row[wk]})});
-  const M=MP(),ord=M.orden[wk]||[];let changed=false;
-  out.forEach(x=>{if(!ord.includes(x.kid)){ord.splice(Math.floor(Math.random()*(ord.length+1)),0,x.kid);changed=true}});
-  if(changed||!M.orden[wk]){M.orden[wk]=ord;save()}
-  return out.sort((a,b)=>ord.indexOf(a.kid)-ord.indexOf(b.kid))}
-function shuffleOrden(wk){const ids=citados(wk).map(x=>x.kid);for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}MP().orden[wk]=ids;
-  const c=MP().comites.find(c=>c.wk===wk);if(c){c.orden=ids.filter(k=>c.items[k]);c.upd=Date.now()}save(true)}
+  const M=MP();M.ordenF=M.ordenF||{};const ord=M.ordenF[wk]||[];let changed=false;
+  [...new Set(out.map(x=>nk(x.finca)))].forEach(f=>{if(!ord.includes(f)){ord.splice(Math.floor(Math.random()*(ord.length+1)),0,f);changed=true}});
+  if(changed||!M.ordenF[wk]){M.ordenF[wk]=ord;save()}
+  out.forEach(x=>{x.turno=ord.indexOf(nk(x.finca))+1});
+  return out.sort((a,b)=>a.turno-b.turno||b.inc-a.inc)}
+/* turno de cada finca en el comité y orden de sus citaciones */
+function ordenarCom(c){const ord=(MP().ordenF||{})[c.wk]||[],I=mIndex();
+  c.orden.sort((a,b)=>{const A=c.items[a],B=c.items[b];if(!A||!B)return 0;const t=ord.indexOf(nk(A.finca))-ord.indexOf(nk(B.finca));if(t)return t;
+    const ia=(I[A.key]||{w:{}}).w[c.wk]||0,ib=(I[B.key]||{w:{}}).w[c.wk]||0;return ib-ia})}
+const turnoDe=(wk,finca)=>((MP().ordenF||{})[wk]||[]).indexOf(nk(finca))+1;
+function shuffleOrden(wk){const f=[...new Set(citados(wk).map(x=>nk(x.finca)))];for(let i=f.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[f[i],f[j]]=[f[j],f[i]]}
+  MP().ordenF[wk]=f;const c=MP().comites.find(c=>c.wk===wk);if(c){ordenarCom(c);c.upd=Date.now()}save(true)}
 const w3=wk=>[wPrev(wPrev(wk)),wPrev(wk),wk];
 function arrow(a,b){if(a==null||b==null)return'';return b>a?'<span style="color:#b91c1c">▲</span>':b<a?'<span style="color:#0f8a4f">▼</span>':'<span style="color:#888">＝</span>'}
 
@@ -1039,17 +1046,18 @@ function comCitaHTML(){const ws=mWeeks();
   if(!ws.length)return `<div class="card empty">Aún no hay incidencias cargadas.<br><button class="btn" data-act="ctab" data-v="datos" style="margin-top:10px">📥 Subir Excel</button></div>`;
   const sel=comWeekSel(ws),C=citados(comWk),W=w3(comWk),c=MP().comites.find(x=>x.wk===comWk);
   const nF=new Set(C.map(x=>nk(x.finca))).size;
-  return `<div class="card"><h2>📣 Fincas citadas al comité</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sel}<span class="muted">${C.length} citación(es) · ${nF} finca(s) · incidencia mayor al umbral</span></div>
-    ${C.length?`<div style="overflow-x:auto;margin-top:10px"><table class="ftab ctab"><tr><th>Orden</th><th>Finca</th><th>Cultivo</th><th>Blanco biológico</th><th>${wLab(W[0]).split(' · ')[0]}</th><th>${wLab(W[1]).split(' · ')[0]}</th><th>${wLab(W[2]).split(' · ')[0]}</th><th>Umbral</th></tr>
-      ${C.map((x,i)=>`<tr><td><b class="ord">${i+1}</b></td><td><b>${esc(x.finca)}</b></td><td>${esc(x.cultivo)}</td><td>${esc(x.blanco)}</td><td>${fP(x.w[W[0]])}</td><td>${fP(x.w[W[1]])} ${arrow(x.w[W[0]],x.w[W[1]])}</td><td><b style="color:#b91c1c">${fP(x.w[W[2]])}</b> ${arrow(x.w[W[1]],x.w[W[2]])}</td><td>${fP(x.umbral)}</td></tr>`).join('')}</table></div>`:'<div class="empty">Ninguna finca supera los umbrales esta semana. 🎉</div>'}
-    <div class="btns">${C.length?`<button class="btn" data-act="comnew">${c?'📝 Abrir acta del comité':'📝 Crear acta del comité'}</button><button class="btn sec" data-act="cshuffle">🔀 Sortear orden</button><button class="btn sec" data-act="ctxt">💬 Compartir citación</button>`:''}</div></div>`}
+  return `<div class="card"><h2>📣 Fincas citadas al comité</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sel}<span class="muted">${nF} finca(s) citadas · ${C.length} blanco(s) sobre el umbral · el orden se sortea por finca</span></div>
+    ${C.length?`<div style="overflow-x:auto;margin-top:10px"><table class="ftab ctab"><tr><th>Turno</th><th>Finca</th><th>Cultivo</th><th>Blanco biológico</th><th>${wLab(W[0]).split(' · ')[0]}</th><th>${wLab(W[1]).split(' · ')[0]}</th><th>${wLab(W[2]).split(' · ')[0]}</th><th>Umbral</th></tr>
+      ${C.map((x,i)=>{const first=i===0||C[i-1].turno!==x.turno,n=C.filter(y=>y.turno===x.turno).length;
+        return `<tr class="${first?'fsep':''}">${first?`<td rowspan="${n}" style="vertical-align:top"><b class="ord">${x.turno}</b></td><td rowspan="${n}" style="vertical-align:top"><b>${esc(x.finca)}</b><br><span class="muted">${n} blanco${n>1?'s':''}</span></td>`:''}<td>${esc(x.cultivo)}</td><td>${esc(x.blanco)}</td><td>${fP(x.w[W[0]])}</td><td>${fP(x.w[W[1]])} ${arrow(x.w[W[0]],x.w[W[1]])}</td><td><b style="color:#b91c1c">${fP(x.w[W[2]])}</b> ${arrow(x.w[W[1]],x.w[W[2]])}</td><td>${fP(x.umbral)}</td></tr>`}).join('')}</table></div>`:'<div class="empty">Ninguna finca supera los umbrales esta semana. 🎉</div>'}
+    <div class="btns">${C.length?`<button class="btn" data-act="comnew">${c?'📝 Abrir acta del comité':'📝 Crear acta del comité'}</button><button class="btn sec" data-act="cshuffle">🔀 Sortear orden de fincas</button><button class="btn sec" data-act="ctxt">💬 Compartir citación</button>`:''}</div></div>`}
 function comListaHTML(){const L=MP().comites.slice().sort((a,b)=>b.wk-a.wk);
   return `<div class="card"><h2>📝 Actas del comité MIPE</h2>${L.map(c=>{const n=Object.keys(c.items).length,nm=Object.values(c.items).filter(i=>i.meta!=='').length;
     return `<div class="vline"><span><b>${wLab(c.wk)}</b><br><span class="muted">${fdate(c.fecha)} · ${n} citación(es) · ${nm} meta(s)</span></span><span style="display:flex;gap:6px"><button class="btn sm sec" data-act="comopen" data-id="${c.id}">Abrir</button><button class="btn sm dang" data-act="comdel" data-id="${c.id}" aria-label="Borrar">🗑</button></span></div>`}).join('')||'<div class="empty">Aún no hay actas. Créalas desde <b>Citación</b>.</div>'}</div>`}
 function newComite(wk){const C=citados(wk),c={id:uid(),wk,fecha:today(),asist:'',obs:'',fincas:{},items:{},orden:[],upd:Date.now()};
-  C.forEach(x=>{c.items[x.kid]=mkItem(x);c.orden.push(x.kid)});MP().comites.push(c);save(true);return c}
+  C.forEach(x=>{c.items[x.kid]=mkItem(x);c.orden.push(x.kid)});ordenarCom(c);MP().comites.push(c);save(true);return c}
 function mkItem(x){return{key:x.key,finca:x.finca,cultivo:x.cultivo,blanco:x.blanco,bloques:[{b:'',inc:''},{b:'',inc:''},{b:'',inc:''}],diag:[{bloque:'',mejora:'',lc:'',comp:''}],gest:[{acc:'',sem:'',est:'ejec'}],meta:''}}
-function syncComite(c){let n=0;citados(c.wk).forEach(x=>{if(!c.items[x.kid]){c.items[x.kid]=mkItem(x);c.orden.push(x.kid);n++}});if(n)c.upd=Date.now();return n}
+function syncComite(c){let n=0;citados(c.wk).forEach(x=>{if(!c.items[x.kid]){c.items[x.kid]=mkItem(x);c.orden.push(x.kid);n++}});if(n){ordenarCom(c);c.upd=Date.now()}return n}
 const curCom=()=>MP().comites.find(c=>c.id===comSel);
 function prevComItem(c,key){const P=MP().comites.filter(x=>x.wk<c.wk&&Object.values(x.items).some(i=>i.key===key)).sort((a,b)=>b.wk-a.wk)[0];return P?{c:P,it:Object.values(P.items).find(i=>i.key===key)}:null}
 function lastLista(finca){let best=null;db.visits.filter(v=>normF(v.finca)===normF(finca)).forEach(v=>LS(v).forEach(L=>{const p=lcScore(L).pct;if(p!=null&&(!best||v.fecha>best.fecha))best={fecha:v.fecha,pct:p,bloque:L.bloque}}));return best}
@@ -1067,15 +1075,19 @@ function spark(o,wk,umb,meta,W){const ws=[];let k=wk;for(let i=0;i<(W||8);i++){w
     if(r!=null)s+=`<rect x="${x+bwi*.25}" y="${y(r)}" width="${bwi*.5}" height="${h-pb-y(r)}" rx="2" fill="${r<=+meta?'#0f8a4f':'#c2410c'}"><title>Resultado ${wLab(nw)}: ${fP(r)}</title></rect>`}
   if(umb!=null){const yy=y(umb);s+=`<line x1="0" x2="${w}" y1="${yy}" y2="${yy}" stroke="#b91c1c" stroke-width="1" stroke-dasharray="4 3"/>`+(sm?'':`<text x="${w-2}" y="${yy-3}" font-size="${fl}" text-anchor="end" fill="#b91c1c" paint-order="stroke" stroke="#fff" stroke-width="3">Umbral ${String(umb).replace('.',',')}%</text>`)}
   return s+'</svg>'}
-function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTML()}
+function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTML()}ordenarCom(c);
   const I=mIndex(),W=w3(c.wk),nw=wNext(c.wk);
   const fincasOrd=[];c.orden.forEach(k=>{const f=c.items[k].finca;if(!fincasOrd.includes(f))fincasOrd.push(f)});
   const head=`<div class="card"><h2>Acta comité MIPE · ${wLab(c.wk)}</h2>
     <div class="row"><div><label>Fecha del comité</label><input type="date" data-cm="fecha" value="${esc(c.fecha)}"></div><div><label>Asistentes</label><input data-cm="asist" value="${esc(c.asist)}" placeholder="Nombres, separados por coma"></div></div>
     <div class="btns"><button class="btn" data-act="comprev">📄 Ver acta y PDF</button><button class="btn sec" data-act="comsync">↻ Agregar nuevos citados</button><button class="btn sec" data-act="ctab" data-v="actas">‹ Todas las actas</button></div></div>
-  <div class="card"><h2>1. Cobertura de monitoreo (por finca)</h2><p class="muted" style="margin:0 0 6px">% de bloques monitoreados en la semana.</p>
-    ${fincasOrd.map(f=>`<div class="row" style="align-items:center"><b>${esc(f)}</b><input data-cob="${esc(f)}" value="${esc((c.fincas[f]||{}).cob||'')}" inputmode="decimal" placeholder="% cobertura"></div>`).join('')}</div>`;
-  const items=c.orden.map((k,n)=>{const it=c.items[k];if(!it)return'';const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),pv=prevComItem(c,it.key),ll=lastLista(it.finca);
+`;
+  let lastF=null,sub=0;
+  const items=c.orden.map((k,n)=>{const it=c.items[k];if(!it)return'';let fh='';
+    if(it.finca!==lastF){lastF=it.finca;sub=0;const nb=c.orden.filter(q=>c.items[q]&&c.items[q].finca===it.finca).length;
+      fh=`<div class="card fhead"><div class="cith"><span class="ord" style="min-width:38px;height:38px;font-size:17px">${turnoDe(c.wk,it.finca)}</span><div><b style="font-size:17px">${esc(it.finca)}</b><br><span class="muted">${nb} blanco${nb>1?'s':''} biológico${nb>1?'s':''} sobre el umbral</span></div></div>
+        <label>1. Cobertura de monitoreo · % de bloques monitoreados en la semana</label><input data-cob="${esc(it.finca)}" value="${esc((c.fincas[it.finca]||{}).cob||'')}" inputmode="decimal" placeholder="% cobertura" style="max-width:220px"></div>`}
+    sub++;const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),pv=prevComItem(c,it.key),ll=lastLista(it.finca);
     const pb=pv?pv.it.bloques.filter(b=>b.b):[];
     const blq=it.bloques.map((b,j)=>{const p=b.b?pb.find(x=>nk(x.b)===nk(b.b)):null;const pi=p?pNum(p.inc):null,ci=pNum(b.inc);
       const cmp=b.b&&pv?(p?`<span class="muted">repite · antes ${p.inc||'—'}% → ahora ${b.inc||'—'}% ${pi&&ci?arrow(pi.v,ci.v):''}</span>`:'<span class="muted">nuevo en el top 3</span>'):'';
@@ -1088,7 +1100,7 @@ function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTM
       <div class="row"><div><label>Semana de ejecución</label><input data-cm="items.${k}.gest.${j}.sem" value="${esc(g.sem)}" placeholder="Ej.: 51"></div><div><label>Estado</label><select data-cm="items.${k}.gest.${j}.est">${Object.entries(ESTG).map(([a,b])=>`<option value="${a}" ${g.est===a?'selected':''}>${b}</option>`).join('')}</select></div></div>
       <button type="button" class="btn sm dang" data-act="cmdel" data-p="items.${k}.gest.${j}">Quitar</button></div>`).join('');
     const res=o.w[nw];const mt=pNum(it.meta);
-    return `<div class="card cit" id="cit-${k}"><div class="cith"><span class="ord">${n+1}</span><div><b>${esc(it.finca)} · ${esc(it.blanco)}</b><br><span class="muted">${esc(it.cultivo)} · Umbral ${fP(u)}</span></div>
+    return fh+`<div class="card cit" id="cit-${k}"><div class="cith"><span class="ord" style="background:#7b8780">${turnoDe(c.wk,it.finca)}.${sub}</span><div><b>${esc(it.finca)} · ${esc(it.blanco)}</b><br><span class="muted">${esc(it.cultivo)} · Umbral ${fP(u)}</span></div>
       <div class="cinc">${W.map(w=>`<span><small>S${wS(w)}</small><b style="color:${o.w[w]!=null&&u!=null&&o.w[w]>u?'#b91c1c':'inherit'}">${fP(o.w[w])}</b></span>`).join('')}</div></div>
      <h3 class="ch">2. Comportamiento histórico</h3>${spark(o,c.wk,u,it.meta)}
      <p class="muted" style="margin:6px 0 0">Top 3 de bloques con mayor incidencia${pv?' · comparado con el comité de la '+wLab(pv.c.wk):''}</p>${blq}
@@ -1105,30 +1117,30 @@ function setPath(o,p,v){const a=p.split('.');let x=o;for(let i=0;i<a.length-1;i+
 function getPath(o,p){return p.split('.').reduce((x,k)=>x&&x[k],o)}
 
 /* ---------- acta del comité (PDF) ---------- */
-function comActaHTML(c){const I=mIndex(),W=w3(c.wk),nw=wNext(c.wk),its=c.orden.map(k=>c.items[k]).filter(Boolean);let n=0;const sec=t=>`<h3>${++n}. ${t}</h3>`;
+function comActaHTML(c){ordenarCom(c);const I=mIndex(),W=w3(c.wk),nw=wNext(c.wk),its=c.orden.map(k=>c.items[k]).filter(Boolean);let n=0;const sec=t=>`<h3>${++n}. ${t}</h3>`;
   const prev=MP().comites.filter(x=>x.wk<c.wk).sort((a,b)=>b.wk-a.wk)[0];
   const fincas=[...new Set(its.map(i=>i.finca))];
   const metaRows=prev?Object.values(prev.items).filter(i=>i.meta!==''&&pNum(i.meta)).map(i=>{const o=I[i.key],r=o?o.w[wNext(prev.wk)]:null,m=pNum(i.meta).v;return{i,r,m,ok:r!=null?r<=m:null}}):[];
   const card=it=>{const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null);
-    const m=pNum(it.meta);return `<div class="ig"><b>${esc(it.finca)}</b><span>${esc(it.blanco)}</span><span style="display:block;font-size:10px"><b style="display:inline;color:#b91c1c;font-size:10px">Umbral ${fP(u)}</b>${m?` · <b style="display:inline;color:#2563eb;font-size:10px">Meta S${wS(wNext(c.wk))}: ${fP(m.v)}</b>`:''}</span>${spark(o,c.wk,u,it.meta,3)}</div>`};
+    const m=pNum(it.meta);return `<div class="ig"><b>${turnoDe(c.wk,it.finca)}. ${esc(it.finca)}</b><span>${esc(it.blanco)}</span><span style="display:block;font-size:10px"><b style="display:inline;color:#b91c1c;font-size:10px">Umbral ${fP(u)}</b>${m?` · <b style="display:inline;color:#2563eb;font-size:10px">Meta S${wS(wNext(c.wk))}: ${fP(m.v)}</b>`:''}</span>${spark(o,c.wk,u,it.meta,3)}</div>`};
   return `<div class="acta"><style>${ACTACSS}${LCCSS}
 .acta .ig{border:1px solid #cfd8d2;border-radius:6px;padding:6px 8px;page-break-inside:avoid}.acta .ig b{display:block;font-size:11.5px}.acta .ig span{font-size:10.5px;color:#555}
 .acta .t td.c{white-space:nowrap}.acta .igs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.acta .cb{border:1px solid #cfd8d2;border-left:4px solid #1f5f3f;border-radius:6px;padding:8px 10px;margin-top:10px;page-break-inside:avoid}
-.acta .cb h4{margin:0 0 4px;font-size:12.5px;color:#1f5f3f}.acta .ok{color:#0f8a4f;font-weight:700}.acta .bad{color:#b91c1c;font-weight:700}
+.acta .cb h4{margin:0 0 4px;font-size:12.5px;color:#1f5f3f}.acta .fh2{background:#1f5f3f;color:#fff;font-weight:700;font-size:13px;padding:6px 10px;border-radius:6px;margin-top:16px;display:flex;justify-content:space-between;gap:10px;page-break-after:avoid}.acta .fh2 span{font-weight:400;font-size:11.5px}.acta .ok{color:#0f8a4f;font-weight:700}.acta .bad{color:#b91c1c;font-weight:700}
 @media screen and (max-width:620px){.acta .igs{grid-template-columns:1fr 1fr}}</style>
   <div class="top"><div><h1>ACTA COMITÉ MIPE</h1><div>${wLab(c.wk)} · Revisión de incidencias por finca y blanco biológico</div></div><div style="text-align:right"><b>${fdate(c.fecha)}</b></div></div>
   ${c.asist?`<p class="p"><b>Asistentes:</b> ${esc(c.asist)}</p>`:''}
-  ${sec('Resumen: incidencia por finca y blanco biológico')}<table class="t"><thead><tr><th>Orden</th><th>Finca</th><th>Cultivo</th><th>Blanco biológico</th>${W.map(w=>`<th>S${wS(w)}</th>`).join('')}<th>Umbral</th><th>Meta S${wS(nw)}</th><th>Resultado S${wS(nw)}</th></tr></thead>
-   ${its.map((it,i)=>{const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),r=o.w[nw],m=pNum(it.meta);
-     return `<tr><td class="c" data-l="Orden"><b>${i+1}</b></td><td data-l="Finca"><b>${esc(it.finca)}</b></td><td data-l="Cultivo">${esc(it.cultivo)}</td><td data-l="Blanco">${esc(it.blanco)}</td>${W.map(w=>`<td class="c" data-l="S${wS(w)}">${fP(o.w[w])}</td>`).join('')}<td class="c" data-l="Umbral">${fP(u)}</td><td class="c" data-l="Meta"><b>${m?fP(m.v):'—'}</b></td><td class="c" data-l="Resultado">${r!=null&&m?`<span class="${r<=m.v?'ok':'bad'}">${fP(r)} ${r<=m.v?'✔':'✘'}</span>`:'—'}</td></tr>`}).join('')}</table>
+  ${sec('Resumen: incidencia por finca y blanco biológico')}<table class="t"><thead><tr><th>Turno</th><th>Finca</th><th>Cultivo</th><th>Blanco biológico</th>${W.map(w=>`<th>S${wS(w)}</th>`).join('')}<th>Umbral</th><th>Meta S${wS(nw)}</th><th>Resultado S${wS(nw)}</th></tr></thead>
+   ${its.map((it,i)=>{const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),r=o.w[nw],m=pNum(it.meta),first=i===0||its[i-1].finca!==it.finca,nf=its.filter(y=>y.finca===it.finca).length;
+     return `<tr style="${first&&i?'border-top:2px solid #1f5f3f':''}">${first?`<td class="c" rowspan="${nf}" data-l="Turno" style="vertical-align:top"><b>${turnoDe(c.wk,it.finca)}</b></td><td rowspan="${nf}" data-l="Finca" style="vertical-align:top"><b>${esc(it.finca)}</b></td>`:''}<td data-l="Cultivo">${esc(it.cultivo)}</td><td data-l="Blanco">${esc(it.blanco)}</td>${W.map(w=>`<td class="c" data-l="S${wS(w)}">${fP(o.w[w])}</td>`).join('')}<td class="c" data-l="Umbral">${fP(u)}</td><td class="c" data-l="Meta"><b>${m?fP(m.v):'—'}</b></td><td class="c" data-l="Resultado">${r!=null&&m?`<span class="${r<=m.v?'ok':'bad'}">${fP(r)} ${r<=m.v?'✔':'✘'}</span>`:'—'}</td></tr>`}).join('')}</table>
   ${metaRows.length?`<h4>Cumplimiento de las metas del comité anterior (${wLab(prev.wk)} → meta S${wS(wNext(prev.wk))})</h4><table class="t"><thead><tr><th>Finca</th><th>Blanco biológico</th><th>Meta</th><th>Resultado</th><th>Estado</th></tr></thead>
     ${metaRows.map(x=>`<tr><td data-l="Finca">${esc(x.i.finca)}</td><td data-l="Blanco">${esc(x.i.blanco)}</td><td class="c" data-l="Meta">${fP(x.m)}</td><td class="c" data-l="Resultado">${fP(x.r)}</td><td data-l="Estado">${x.ok==null?'Sin dato':x.ok?'<span class="ok">✔ Cumplió</span>':'<span class="bad">✘ No cumplió</span>'}</td></tr>`).join('')}</table>`:''}
   ${sec('Infograma: incidencia de las últimas tres semanas y meta')}<p class="p" style="font-size:10.5px;color:#555">Barras verdes: semanas anteriores · barra de la semana actual en rojo si supera el umbral · recuadro azul: meta de la S${wS(nw)} · línea roja: umbral.</p><div class="igs">${its.map(card).join('')}</div>
   ${sec('Cobertura de monitoreo por finca')}<table class="t"><thead><tr><th>Finca</th><th>% bloques monitoreados en la semana</th></tr></thead>${fincas.map(f=>`<tr><td data-l="Finca"><b>${esc(f)}</b></td><td class="c" data-l="Cobertura">${(c.fincas[f]||{}).cob?esc(c.fincas[f].cob)+' %':'—'}</td></tr>`).join('')}</table>
-  ${sec('Detalle por finca y blanco biológico')}${its.map((it,i)=>{const o=I[it.key]||{w:{}},pv=prevComItem(c,it.key),pb=pv?pv.it.bloques.filter(b=>b.b):[];
+  ${sec('Detalle por finca y blanco biológico')}${its.map((it,i)=>{const o=I[it.key]||{w:{}},first=i===0||its[i-1].finca!==it.finca,pv=prevComItem(c,it.key),pb=pv?pv.it.bloques.filter(b=>b.b):[];
     const B=it.bloques.filter(b=>b.b),D=it.diag.filter(d=>d.bloque||d.mejora||d.comp),G=it.gest.filter(g=>g.acc);
-    return `<div class="cb"><h4>${i+1}. ${esc(it.finca)} · ${esc(it.blanco)} <span style="font-weight:400;color:#555">(${esc(it.cultivo)})</span></h4>
-     <p class="p"><b>Incidencia:</b> ${W.map(w=>'S'+wS(w)+' '+fP(o.w[w])).join(' → ')} · <b>Cobertura de la finca:</b> ${(c.fincas[it.finca]||{}).cob?esc(c.fincas[it.finca].cob)+' %':'—'}</p>
+    return (first?`<div class="fh2">Turno ${turnoDe(c.wk,it.finca)} · ${esc(it.finca)}<span>Cobertura de monitoreo: ${(c.fincas[it.finca]||{}).cob?esc(c.fincas[it.finca].cob)+' %':'—'}</span></div>`:'')+`<div class="cb"><h4>${esc(it.blanco)} <span style="font-weight:400;color:#555">(${esc(it.cultivo)})</span></h4>
+     <p class="p"><b>Incidencia:</b> ${W.map(w=>'S'+wS(w)+' '+fP(o.w[w])).join(' → ')}</p>
      ${B.length?`<p class="p" style="margin-top:4px"><b>Comportamiento histórico · Top 3 bloques:</b></p><table class="t"><thead><tr><th>Bloque</th><th>% incidencia</th><th>Comparación con el comité anterior</th></tr></thead>${B.map(b=>{const p=pb.find(x=>nk(x.b)===nk(b.b)),pi=p?pNum(p.inc):null,ci=pNum(b.inc);
        return `<tr><td data-l="Bloque"><b>${esc(b.b)}</b></td><td class="c" data-l="% incidencia">${b.inc?esc(b.inc)+' %':'—'}</td><td data-l="Comparación">${pv?(p?`Repite · ${p.inc||'—'} % → ${b.inc||'—'} % ${pi&&ci?arrow(pi.v,ci.v):''}`:'Nuevo en el top 3'):'Primer comité registrado'}</td></tr>`}).join('')}</table>`:''}
      ${D.length?`<p class="p" style="margin-top:6px"><b>Diagnóstico:</b></p><table class="t"><thead><tr><th>Bloque</th><th>Punto a mejorar</th><th>% lista de chequeo</th><th>Compromiso siguiente semana</th></tr></thead>${D.map(d=>`<tr><td data-l="Bloque"><b>${esc(d.bloque)}</b></td><td data-l="Punto a mejorar">${para(d.mejora)}</td><td class="c" data-l="% lista">${d.lc?esc(d.lc)+' %':'—'}</td><td data-l="Compromiso">${para(d.comp)}</td></tr>`).join('')}</table>`:''}
@@ -1136,7 +1148,8 @@ function comActaHTML(c){const I=mIndex(),W=w3(c.wk),nw=wNext(c.wk),its=c.orden.m
      <p class="p" style="margin-top:6px"><b>Proyección:</b> meta de incidencia para la S${wS(nw)}: <b>${pNum(it.meta)?fP(pNum(it.meta).v):'sin definir'}</b>${o.w[nw]!=null&&pNum(it.meta)?` · resultado: <span class="${o.w[nw]<=pNum(it.meta).v?'ok':'bad'}">${fP(o.w[nw])}</span>`:''}</p></div>`}).join('')}
   ${c.obs?sec('Observaciones generales')+`<p class="p">${para(c.obs)}</p>`:''}</div>`}
 function comDoc(c){return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acta comité MIPE ${wLab(c.wk)}</title></head><body style="margin:0;background:#fff">${comActaHTML(c)}<script>setTimeout(()=>{try{window.print()}catch(e){}},500)<\/script></body></html>`}
-function citaText(wk){const C=citados(wk),W=w3(wk);return `*Comité MIPE – citación ${wLab(wk)}*\nOrden de presentación:\n`+C.map((x,i)=>`${i+1}. ${x.finca} – ${x.blanco} (${x.cultivo}): ${W.map(w=>fP(x.w[w])).join(' → ')} · umbral ${fP(x.umbral)}`).join('\n')}
+function citaText(wk){const C=citados(wk),W=w3(wk);let t=`*Comité MIPE – citación ${wLab(wk)}*\nOrden de presentación por finca:\n`;
+  C.forEach((x,i)=>{if(i===0||C[i-1].turno!==x.turno)t+=`\n*${x.turno}. ${x.finca}*\n`;t+=`   • ${x.blanco} (${x.cultivo}): ${W.map(w=>fP(x.w[w])).join(' → ')} · umbral ${fP(x.umbral)}\n`});return t}
 function comPrevHTML(){const c=curCom();if(!c)return comListaHTML();
   return `<div class="btns noprint" style="margin:0 0 12px"><button class="btn" data-act="comprint">🖨 PDF / imprimir</button><button class="btn sec" data-act="compdf">⬇ Acta (.html)</button><button class="btn sec" data-act="ctab" data-v="edit">✏️ Seguir editando</button></div><div class="acta-wrap">${comActaHTML(c)}</div>`}
 
