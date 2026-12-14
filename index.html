@@ -183,6 +183,8 @@ h3.ch{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--g
 .qtip{font-size:12px;margin-left:6px}
 @media (max-width:700px){.qh{display:none}.qd .qr{grid-template-columns:1fr 1fr 46px;border:1px solid var(--bd);border-radius:10px;padding:6px;background:#fafcfa}.qd .qr textarea{grid-column:1/-1}.qd .qr .qx{grid-row:1;grid-column:3}
 .qe .qr{grid-template-columns:1fr 70px 46px;border:1px solid var(--bd);border-radius:10px;padding:6px;background:#fafcfa}.qe .qr .qs{grid-column:1/-1;grid-row:2}.qe .qr .qx{grid-row:1;grid-column:3}.qtip{display:none}}
+.ctag{display:inline-block;font-size:11px;font-weight:700;color:var(--g);background:#e6f0ea;border-radius:6px;padding:2px 7px;margin-bottom:4px}.csegc .task b{display:block}
+.cseg-res{margin:8px 0 0;font-size:13px;background:#f4f8f5;border-radius:8px;padding:6px 10px}.cseg-res .ok{color:#0f8a4f}.cseg-res .bad{color:#b91c1c}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.fchip{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 13px;font-size:14px;color:var(--tx);cursor:pointer}.fchip b{display:inline-block;min-width:18px;margin-right:2px;color:var(--g)}.fchip.on{background:var(--g);color:#fff;border-color:var(--g)}.fchip.on b{color:#fff}
 @media (min-width:900px){.fbar{position:sticky;top:66px;z-index:4;box-shadow:0 4px 12px rgba(0,0,0,.08)}}
 .fhead{border-left:5px solid var(--g);background:#f4f8f5;margin-top:18px}.fhead label{margin-top:12px}
@@ -721,6 +723,7 @@ function actaHTML(v){
   ${resumenVisita(v,sec)}
   ${(v.seguimiento||[]).length?sec('Seguimiento a compromisos de la visita anterior'+(v.segDe?' ('+esc(v.segDe.numero)+' – '+fdate(v.segDe.fecha)+')':''))+`<table class="pts seg"><tr><th style="width:4%">#</th><th>Tarea</th><th>Responsable</th><th>Fecha límite</th><th>Semana</th><th>Estado</th><th>Nueva fecha / comentario</th></tr>
     ${v.seguimiento.map((s,i)=>`<tr><td class="n" data-l="N.º">${i+1}</td><td data-l="Tarea">${s.ubic?'<span style="color:#555">'+esc(s.ubic)+'</span><br>':''}<b>${esc(s.accion)}</b></td><td data-l="Responsable">${esc(s.resp)}</td><td class="fe" data-l="Fecha límite">${fdate(s.fecha)}</td><td class="sem" data-l="Semana">${semL(s.estado==='reprog'&&s.nuevaFecha?s.nuevaFecha:s.fecha)}</td><td data-l="Estado" class="e ${s.estado}">${EST[s.estado||'']}</td><td data-l="Nueva fecha / comentario">${s.estado==='reprog'&&s.nuevaFecha?'<b>Nueva fecha: '+fdate(s.nuevaFecha)+'</b>'+(s.nota?'<br>':''):''}${esc(s.nota)}</td></tr>`).join('')}</table>`:''}
+  ${typeof comSegActa==='function'?comSegActa(v,sec):''}
   ${v.objetivo?sec('Objetivo')+`<p class="p">${para(v.objetivo)}</p>`:''}
   ${lcActaSec(v,sec)}
   ${P.length?sec('Observaciones y compromisos por punto')+`<table class="pts"><tr><th style="width:4%">#</th><th style="width:15%">Ubicación</th><th style="width:28%">Observaciones</th><th style="width:27%">Compromiso</th><th>Responsable</th><th>Fecha ejecución</th><th>Semana</th></tr>
@@ -1112,7 +1115,7 @@ function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTM
     const gest=`<div class="qg qe"><div class="qh"><span>Acción</span><span>Semana</span><span>Estado</span><span></span></div>`+it.gest.map((g,j)=>`<div class="qr" data-row="items.${k}.gest.${j}">${ta(`items.${k}.gest.${j}.acc`,g.acc,'Acción de control o mitigación')}<input data-cm="items.${k}.gest.${j}.sem" value="${esc(g.sem)}" placeholder="Sem." inputmode="numeric"><div class="qs">${Object.entries(ESTG).map(([a,b])=>`<button type="button" class="${g.est===a?'on':''}" data-act="cmest" data-p="items.${k}.gest.${j}.est" data-v="${a}">${ESTS[a]}</button>`).join('')}</div><button type="button" class="qx" data-act="cmdel" data-p="items.${k}.gest.${j}" title="Quitar fila">✕</button></div>`).join('')+`</div>`;
     const res=o.w[nw];const mt=pNum(it.meta);
     return fh+`<div class="card cit" id="cit-${k}"><div class="cith"><span class="ord" style="background:#7b8780">${turnoDe(c.wk,it.finca)}.${sub}</span><div><b>${esc(it.finca)} · ${esc(it.blanco)}</b><br><span class="muted">${esc(it.cultivo)} · Umbral ${fP(u)}</span></div>
-      <div class="cinc">${W.map(w=>`<span><small>S${wS(w)}</small><b style="color:${o.w[w]!=null&&u!=null&&o.w[w]>u?'#b91c1c':'inherit'}">${fP(o.w[w])}</b></span>`).join('')}</div></div>
+      <div class="cinc">${W.map(w=>`<span><small>S${wS(w)}</small><b style="color:${o.w[w]!=null&&u!=null&&o.w[w]>u?'#b91c1c':'inherit'}">${fP(o.w[w])}</b></span>`).join('')}</div></div>${comSegResumen(c,it.key)}
      <h3 class="ch">2. Comportamiento histórico</h3>${spark(o,c.wk,u,it.meta)}
      <p class="muted" style="margin:6px 0 0">Top 3 de bloques con mayor incidencia${pv?' · comparado con el comité de la '+wLab(pv.c.wk):''}</p>${blq}
      <h3 class="ch">3. Diagnóstico</h3>${ll?`<p class="muted" style="margin:0">Última lista de chequeo de la finca: <b>${fpct(ll.pct)}</b> (${fdate(ll.fecha)}${ll.bloque?', bloque '+esc(ll.bloque):''})</p>`:''}${diag}
@@ -1174,6 +1177,48 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||e.s
   if(nx){nx.querySelector('input,textarea').focus();return}
   t.blur();cmAdd(base)});
 
+/* ===== Seguimiento del comité MIPE dentro de la visita MIPE ===== */
+const nfk=s=>nk(s).replace(/ /g,'');
+function comDeVisita(v){if(!v||v.tipoVisita!=='MIPE'||!v.finca||!db.mipe)return null;const f=nfk(v.finca);
+  return (db.mipe.comites||[]).filter(c=>(!c.fecha||!v.fecha||c.fecha<=v.fecha)&&Object.values(c.items).some(i=>nfk(i.finca)===f)).sort((a,b)=>b.wk-a.wk||(b.fecha||'').localeCompare(a.fecha||''))[0]||null}
+function comTareas(c,finca){const f=nfk(finca),out=[];
+  c.orden.map(k=>c.items[k]).filter(i=>i&&nfk(i.finca)===f).forEach(i=>{
+    i.bloques.filter(b=>b.b).forEach(b=>out.push({ref:'b|'+i.key+'|'+nk(b.b),tipo:'bloque',blanco:i.blanco,cultivo:i.cultivo,txt:'Bloque '+b.b,det:b.inc?'Incidencia en el comité: '+b.inc+' %':''}));
+    i.diag.filter(d=>d.comp||d.mejora).forEach(d=>out.push({ref:'d|'+i.key+'|'+nk(d.bloque)+'|'+nk(d.comp||d.mejora),tipo:'diag',blanco:i.blanco,cultivo:i.cultivo,txt:d.comp||d.mejora,det:[d.bloque&&'Bloque '+d.bloque,d.mejora&&d.comp&&'Punto a mejorar: '+d.mejora,d.lc&&'Lista de chequeo '+d.lc+' %'].filter(Boolean).join(' · ')}));
+    i.gest.filter(g=>g.acc).forEach(g=>out.push({ref:'g|'+i.key+'|'+nk(g.acc),tipo:'gest',blanco:i.blanco,cultivo:i.cultivo,txt:g.acc,det:[g.sem&&'Semana '+g.sem,ESTG[g.est]&&'En el comité: '+ESTG[g.est]].filter(Boolean).join(' · ')}))});
+  return out}
+const CTIPO={bloque:'Top 3 bloques',diag:'Diagnóstico',gest:'Gestión'};
+function loadComSeg(v){const c=comDeVisita(v),old=v.comSeg;
+  if(!c){if(old&&old.items.some(x=>x.estado||x.nota))return 0;delete v.comSeg;return 0}
+  const prevs=db.visits.filter(w=>w.id!==v.id&&w.comSeg&&w.comSeg.cid===c.id&&normF(w.finca)===normF(v.finca)&&cmpV(w,v)<0).sort((a,b)=>cmpV(b,a));
+  const items=comTareas(c,v.finca).map(t=>{const o=old&&old.cid===c.id&&old.items.find(x=>x.ref===t.ref);if(o)return{...o,...t,estado:o.estado,nota:o.nota,nuevaFecha:o.nuevaFecha};
+    const p=prevs.map(w=>w.comSeg.items.find(x=>x.ref===t.ref)).find(x=>x&&(x.estado||x.nota));
+    if(p&&p.estado==='ok')return null;
+    return{id:uid(),...t,estado:'',nota:p?p.nota:'',nuevaFecha:p&&p.estado==='reprog'?p.nuevaFecha:'',antes:p?{estado:p.estado,nota:p.nota}:null}}).filter(Boolean);
+  v.comSeg={cid:c.id,wk:c.wk,items};return items.length}
+function comSegHTML(v){if(v.tipoVisita!=='MIPE')return'';
+  if(!v.comSeg&&v.finca)loadComSeg(v);
+  const S=v.comSeg;if(!S)return v.finca?`<div class="card"><h2>Compromisos del comité MIPE</h2><p class="muted" style="margin:0">No hay un acta de comité MIPE con citación de esta finca.</p></div>`:'';
+  const c={ok:0,no:0,reprog:0,'':0};S.items.forEach(s=>c[s.estado||'']++);let lb=null;
+  return `<div class="card csegc"><h2>Compromisos del comité MIPE · ${wLab(S.wk)}</h2>
+   <p class="muted" style="margin:0">Top 3 de bloques, diagnóstico y gestión que la finca presentó en el comité. Marca cómo los encontraste en la vuelta a cultivo.</p>
+   ${S.items.length?`<div class="segsum"><span>✔ ${c.ok} implementadas</span><span>✘ ${c.no} no implementadas</span><span>⏳ ${c.reprog} en proceso</span><span>${c['']} sin revisar</span></div>`:'<p class="muted">Todo lo del comité ya quedó implementado en visitas anteriores.</p>'}
+   ${S.items.map((s,i)=>{const h=s.blanco!==lb?`<h3 class="ch" style="margin-top:14px">${esc(s.blanco)} <span class="muted" style="text-transform:none;font-weight:400">(${esc(s.cultivo)})</span></h3>`:'';lb=s.blanco;
+     return h+`<div class="task ${s.estado}" data-ci2="${i}"><span class="ctag">${CTIPO[s.tipo]}</span><b>${esc(s.txt)}</b>${s.det?`<small>${esc(s.det)}</small>`:''}${s.antes?`<small>Visita anterior: ${EST[s.antes.estado||'']}${s.antes.nota?' · '+esc(s.antes.nota):''}</small>`:''}
+     <div class="chips">${['ok','no','reprog'].map(e=>`<button type="button" class="chip ${e} ${s.estado===e?'on':''}" data-act="cseg" data-e="${e}">${{ok:'✔ Implementado',no:'✘ No implementado',reprog:'⏳ En proceso'}[e]}</button>`).join('')}</div>
+     <div class="rp"><label>Nueva fecha</label><input type="date" data-cs="nuevaFecha" value="${esc(s.nuevaFecha||'')}"></div>
+     <label>Actualización</label><input data-cs="nota" value="${esc(s.nota||'')}" placeholder="${s.tipo==='bloque'?'Incidencia que encontraste, cómo está el bloque…':'Avance, lo que falta…'}"></div>`}).join('')}
+   <div class="btns"><button type="button" class="btn sm sec" data-act="reloadcseg">↻ Actualizar desde el comité</button></div></div>`}
+function comSegActa(v,sec){const S=v.comSeg;if(v.tipoVisita!=='MIPE'||!S||!S.items.length)return'';
+  return sec(`Seguimiento al comité MIPE (${wLab(S.wk)})`)+`<table class="pts seg"><tr><th style="width:4%">#</th><th style="width:17%">Blanco biológico</th><th style="width:11%">Tipo</th><th>Compromiso del comité</th><th style="width:13%">Estado</th><th style="width:26%">Actualización</th></tr>
+   ${S.items.map((s,i)=>`<tr><td class="n" data-l="N.º">${i+1}</td><td data-l="Blanco">${esc(s.blanco)}</td><td data-l="Tipo">${CTIPO[s.tipo]}</td><td data-l="Compromiso"><b>${esc(s.txt)}</b>${s.det?'<br><span style="color:#555">'+esc(s.det)+'</span>':''}</td><td data-l="Estado" class="e ${s.estado}">${{ok:'✔ Implementado',no:'✘ No implementado',reprog:'⏳ En proceso','':'Sin revisar'}[s.estado||'']}</td><td data-l="Actualización">${s.estado==='reprog'&&s.nuevaFecha?'<b>Nueva fecha: '+fdate(s.nuevaFecha)+' ('+semL(s.nuevaFecha)+')</b>'+(s.nota?'<br>':''):''}${esc(s.nota||'')}</td></tr>`).join('')}</table>`}
+/* resumen del seguimiento en vuelta a cultivo, para mostrar en el comité */
+function comSegResumen(c,key){let best=null;db.visits.forEach(v=>{if(v.comSeg&&v.comSeg.cid===c.id){const its=v.comSeg.items.filter(x=>x.ref.slice(2,2+key.length+1)===key+'|'&&x.estado);if(its.length&&(!best||cmpV(v,best.v)>0))best={v,its}}});
+  if(!best)return'';const n={ok:0,no:0,reprog:0};best.its.forEach(x=>n[x.estado]++);
+  return `<p class="cseg-res">Seguimiento en vuelta a cultivo (${esc(best.v.numero)} · ${fdate(best.v.fecha)}): <b class="ok">✔ ${n.ok}</b> · <b class="bad">✘ ${n.no}</b> · ⏳ ${n.reprog}</p>`}
+(function(){const _s=segHTML;segHTML=function(v){return _s(v)+comSegHTML(v)};
+  const _l=loadSeg;loadSeg=function(v){const n=_l(v);loadComSeg(v);return n}})();
+
 /* ===== Eventos ===== */
 const main=$('#main');
 main.addEventListener('input',e=>{
@@ -1185,6 +1230,7 @@ main.addEventListener('input',e=>{
   if(t.dataset.umb!==undefined){const n=pNum(t.value);if(n){MP().umbrales[t.dataset.umb]=n.v;MP().umbDirty=true;save()}return}
   if(!v)return;
   if(t.dataset.k){v[t.dataset.k]=t.value;if(t.dataset.k==='finca'||t.dataset.k==='fecha'){$('#hdr h1').innerHTML=`${esc(v.finca||'Nueva visita')}<small>${esc(v.numero)} · ${fdate(v.fecha)}</small>`}touch()}
+  else if(t.dataset.cs){const it=v.comSeg.items[+t.closest('[data-ci2]').dataset.ci2];it[t.dataset.cs]=t.value;touch()}
   else if(t.dataset.s){v.seguimiento[+t.closest('[data-si]').dataset.si][t.dataset.s]=t.value;touch()}
   else if(t.dataset.c){v.compromisos[+t.closest('[data-ci]').dataset.ci][t.dataset.c]=t.value;touch()}
   else if(t.id==='lcq'){lcQ=t.value;lcFilter()}
@@ -1231,6 +1277,8 @@ document.addEventListener('click',e=>{
     case 'delv':if(arm(b)){db.visits=db.visits.filter(w=>w.id!==b.dataset.id);save(true);render();toast('Visita borrada')}break;
     case 'tv':v.tipoVisita=b.dataset.t;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));loadSeg(v);touch();$('#segbox').innerHTML=segHTML(v);break;
     case 'seg':{const i=+b.closest('[data-si]').dataset.si,s=v.seguimiento[i];s.estado=s.estado===b.dataset.e?'':b.dataset.e;delete s.fromPost;touch();$('#segbox').innerHTML=segHTML(v);break}
+    case 'cseg':{const i=+b.closest('[data-ci2]').dataset.ci2,s=v.comSeg.items[i];s.estado=s.estado===b.dataset.e?'':b.dataset.e;touch();const y=scrollY;$('#segbox').innerHTML=segHTML(v);scrollTo(0,y);break}
+    case 'reloadcseg':{const n=loadComSeg(v);touch();$('#segbox').innerHTML=segHTML(v);toast(n?n+' compromiso(s) del comité':'No hay compromisos del comité para esta finca');break}
     case 'reloadseg':{const n=loadSeg(v);touch();$('#segbox').innerHTML=segHTML(v);toast(n?n+' tarea(s) cargada(s)':'No hay tareas pendientes');break}
     case 'delfoto':formFotos.splice(+b.dataset.j,1);$('#f-fotos').innerHTML=fotosHTML();break;
     case 'day':selDay=b.dataset.d;render();break;
@@ -1384,7 +1432,7 @@ function visitTables(v,up){
      S.length?S.filter(s=>s.estado==='ok').length+' de '+S.length:'',v.obsGen,v.recGen,v.proxima,new Date(v.upd||Date.now()).toISOString()]],
    Puntos:v.puntos.map((p,i)=>[...base,v.tipoVisita,i+1,ubicOf(p),p.general?'':p.bloque,p.general?'':p.variedad,p.general?'':p.nave,p.obs,p.rec,
      p.sinComp||!p.rec?'No':'Sí',p.sinComp?'':p.fechaComp,p.fechaComp&&!p.sinComp?isoWeek(p.fechaComp):'',p.sinComp||!p.rec?'':(p.resp||v.atendio||''),p.deLista?'Sí':'',fotosCell(p.fotos,up)]),
-   Seguimiento:S.map(s=>[...base,v.tipoVisita,s.origen,s.ubic,s.accion,s.resp,s.fecha,EST[s.estado||''],s.estado==='reprog'?s.nuevaFecha:'',s.nota]),
+   Seguimiento:S.map(s=>[...base,v.tipoVisita,s.origen,s.ubic,s.accion,s.resp,s.fecha,EST[s.estado||''],s.estado==='reprog'?s.nuevaFecha:'',s.nota]).concat(v.tipoVisita==='MIPE'&&v.comSeg?v.comSeg.items.map(s=>[...base,v.tipoVisita,'Comité MIPE '+wLab(v.comSeg.wk),s.blanco+' · '+CTIPO[s.tipo],s.txt+(s.det?' ('+s.det+')':''),'Finca','',{ok:'Implementado',no:'No implementado',reprog:'En proceso','':'Sin revisar'}[s.estado||''],s.estado==='reprog'?s.nuevaFecha:'',s.nota]):[]),
    Listas_resumen:LL.map(L=>{const q=lcScore(L);return[...base.slice(0,2),L.numero,v.finca,v.fecha,v.tipoVisita,L.bloque,L.cultivo,L.variedad,L.supervisor,pctNum(q.pct),q.nOk,q.nNc,q.nNa,q.nPend,L.obsGen]}),
    Listas_items:[].concat(...LL.map(L=>ITEMS.map(i=>{const x=L.res[i.id]||{},nc=x.r==='nc';
      return[...base.slice(0,2),L.numero,v.finca,v.fecha,L.bloque,i.sec+'. '+sn[i.sec],i.id,i.t,i.w,RL[x.r||''],x.r==='ok'?i.w:0,x.obs,nc?x.comp:'',nc?x.resp:'',nc?x.fecha:'',nc&&x.fecha?isoWeek(x.fecha):'',fotosCell(x.fotos,up)]})))
