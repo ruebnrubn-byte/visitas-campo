@@ -176,6 +176,8 @@ details.lsec .sum{flex:1;min-width:0}details.lsec .sum b{display:block;font-size
 h3.ch{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--g2);margin:18px 0 6px;padding-top:12px;border-top:1px dashed var(--bd)}
 .crow{border:1px solid var(--bd);border-radius:10px;padding:4px 10px 10px;margin:8px 0;background:#fafcfa}.crow .btn{margin-top:8px}
 .ctab td,.ctab th{white-space:nowrap;text-align:left!important}.ctab tr.fsep td{border-top:2px solid var(--g)}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.fchip{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 13px;font-size:14px;color:var(--tx);cursor:pointer}.fchip b{display:inline-block;min-width:18px;margin-right:2px;color:var(--g)}.fchip.on{background:var(--g);color:#fff;border-color:var(--g)}.fchip.on b{color:#fff}
+@media (min-width:900px){.fbar{position:sticky;top:66px;z-index:4;box-shadow:0 4px 12px rgba(0,0,0,.08)}}
 .fhead{border-left:5px solid var(--g);background:#f4f8f5;margin-top:18px}.fhead label{margin-top:12px}
 header button.cloud{border-radius:999px;padding:6px 10px;font-size:13px;white-space:nowrap;font-weight:600}
 header button.cloud[data-s=warn]{background:#f2b84b;color:#3b2a00}header button.cloud[data-s=off]{opacity:.7}
@@ -933,7 +935,7 @@ const MC=['anio','sem','finca','cultivo','blanco','inc','umbral','tend','d1','d4
 const MI=Object.fromEntries(MC.map((k,i)=>[k,i]));
 const ESTG={ejec:'En ejecución',hecha:'Ejecutada',prog:'Programada (futura)'};
 let comKeep=false;
-let comView=null,comTab='cita',comSel=null,comWk=null;
+let comView=null,comTab='cita',comSel=null,comWk=null,comFil={f:'',k:''};
 const MP=()=>db.mipe||(db.mipe={rows:[],umbrales:{...UMB0},orden:{},comites:[],carga:null});
 const nk=s=>nrm(s).replace(/[^a-z0-9]+/g,' ').trim();
 const wkey=(a,s)=>a*100+s, wA=k=>Math.floor(k/100), wS=k=>k%100;
@@ -1079,15 +1081,20 @@ function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTM
   const I=mIndex(),W=w3(c.wk),nw=wNext(c.wk);
   const fincasOrd=[];c.orden.forEach(k=>{const f=c.items[k].finca;if(!fincasOrd.includes(f))fincasOrd.push(f)});
   const head=`<div class="card"><h2>Acta comité MIPE · ${wLab(c.wk)}</h2>
-    <div class="row"><div><label>Fecha del comité</label><input type="date" data-cm="fecha" value="${esc(c.fecha)}"></div><div><label>Asistentes</label><input data-cm="asist" value="${esc(c.asist)}" placeholder="Nombres, separados por coma"></div></div>
+    <label>Fecha del comité</label><input type="date" data-cm="fecha" value="${esc(c.fecha)}" style="max-width:260px">
     <div class="btns"><button class="btn" data-act="comprev">📄 Ver acta y PDF</button><button class="btn sec" data-act="comsync">↻ Agregar nuevos citados</button><button class="btn sec" data-act="ctab" data-v="actas">‹ Todas las actas</button></div></div>
 `;
-  let lastF=null,sub=0;
+  if(comFil.f&&!fincasOrd.includes(comFil.f))comFil={f:'',k:''};
+  if(comFil.k&&!c.items[comFil.k])comFil.k='';
+  const ks=comFil.f?c.orden.filter(k=>c.items[k]&&c.items[k].finca===comFil.f):[];
+  const fil=`<div class="card fbar"><label style="margin-top:0">Finca</label><div class="fchips"><button class="fchip ${!comFil.f?'on':''}" data-act="cfil" data-f="">Todas (${fincasOrd.length})</button>${fincasOrd.map(f=>`<button class="fchip ${comFil.f===f?'on':''}" data-act="cfil" data-f="${esc(f)}"><b>${turnoDe(c.wk,f)}</b> ${esc(f)}</button>`).join('')}</div>
+    ${comFil.f?`<label>Blanco biológico</label><div class="fchips"><button class="fchip ${!comFil.k?'on':''}" data-act="cfil" data-f="${esc(comFil.f)}" data-k="">Todos (${ks.length})</button>${ks.map(k=>`<button class="fchip ${comFil.k===k?'on':''}" data-act="cfil" data-f="${esc(comFil.f)}" data-k="${k}">${esc(c.items[k].blanco)}${ks.filter(q=>c.items[q].blanco===c.items[k].blanco).length>1?` <small style="opacity:.75">· ${esc(c.items[k].cultivo)}</small>`:''}</button>`).join('')}</div>`:''}</div>`;
+  let lastF=null,sub=0,pendFh='';
   const items=c.orden.map((k,n)=>{const it=c.items[k];if(!it)return'';let fh='';
     if(it.finca!==lastF){lastF=it.finca;sub=0;const nb=c.orden.filter(q=>c.items[q]&&c.items[q].finca===it.finca).length;
       fh=`<div class="card fhead"><div class="cith"><span class="ord" style="min-width:38px;height:38px;font-size:17px">${turnoDe(c.wk,it.finca)}</span><div><b style="font-size:17px">${esc(it.finca)}</b><br><span class="muted">${nb} blanco${nb>1?'s':''} biológico${nb>1?'s':''} sobre el umbral</span></div></div>
         <label>1. Cobertura de monitoreo · % de bloques monitoreados en la semana</label><input data-cob="${esc(it.finca)}" value="${esc((c.fincas[it.finca]||{}).cob||'')}" inputmode="decimal" placeholder="% cobertura" style="max-width:220px"></div>`}
-    sub++;const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),pv=prevComItem(c,it.key),ll=lastLista(it.finca);
+    sub++;if((comFil.f&&it.finca!==comFil.f)||(comFil.k&&k!==comFil.k)){if(fh&&it.finca===comFil.f)pendFh=fh;return''}if(!fh&&pendFh)fh=pendFh;pendFh='';const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),pv=prevComItem(c,it.key),ll=lastLista(it.finca);
     const pb=pv?pv.it.bloques.filter(b=>b.b):[];
     const blq=it.bloques.map((b,j)=>{const p=b.b?pb.find(x=>nk(x.b)===nk(b.b)):null;const pi=p?pNum(p.inc):null,ci=pNum(b.inc);
       const cmp=b.b&&pv?(p?`<span class="muted">repite · antes ${p.inc||'—'}% → ahora ${b.inc||'—'}% ${pi&&ci?arrow(pi.v,ci.v):''}</span>`:'<span class="muted">nuevo en el top 3</span>'):'';
@@ -1111,7 +1118,7 @@ function comEditHTML(){const c=curCom();if(!c){comTab='actas';return comListaHTM
      <div class="row" style="align-items:center"><div><label>Meta % incidencia</label><input data-cm="items.${k}.meta" value="${esc(it.meta)}" inputmode="decimal" placeholder="Ej.: 4"></div>
        <div>${res!=null&&mt?`<b style="color:${res<=mt.v?'#0f8a4f':'#b91c1c'}">Resultado ${wLab(nw).split(' · ')[0]}: ${fP(res)} · ${res<=mt.v?'✔ cumplió la meta':'✘ no cumplió'}</b>`:'<span class="muted">El resultado aparece cuando subas las incidencias de esa semana.</span>'}</div></div>
     </div>`}).join('');
-  return head+items+`<div class="card"><h2>Observaciones generales del comité</h2><textarea data-cm="obs">${esc(c.obs)}</textarea></div>
+  return head+fil+items+`<div class="card"><h2>Observaciones generales del comité</h2><textarea data-cm="obs">${esc(c.obs)}</textarea></div>
     <div class="btns" style="margin-bottom:20px"><button class="btn" data-act="comprev">📄 Ver acta y PDF</button></div>`}
 function setPath(o,p,v){const a=p.split('.');let x=o;for(let i=0;i<a.length-1;i++)x=x[a[i]];x[a[a.length-1]]=v}
 function getPath(o,p){return p.split('.').reduce((x,k)=>x&&x[k],o)}
@@ -1129,7 +1136,6 @@ function comActaHTML(c){ordenarCom(c);const I=mIndex(),W=w3(c.wk),nw=wNext(c.wk)
 .acta .cb h4{margin:0 0 4px;font-size:12.5px;color:#1f5f3f}.acta .fh2{background:#1f5f3f;color:#fff;font-weight:700;font-size:13px;padding:6px 10px;border-radius:6px;margin-top:16px;display:flex;justify-content:space-between;gap:10px;page-break-after:avoid}.acta .fh2 span{font-weight:400;font-size:11.5px}.acta .ok{color:#0f8a4f;font-weight:700}.acta .bad{color:#b91c1c;font-weight:700}
 @media screen and (max-width:620px){.acta .igs{grid-template-columns:1fr 1fr}}</style>
   <div class="top"><div><h1>ACTA COMITÉ MIPE</h1><div>${wLab(c.wk)} · Revisión de incidencias por finca y blanco biológico</div></div><div style="text-align:right"><b>${fdate(c.fecha)}</b></div></div>
-  ${c.asist?`<p class="p"><b>Asistentes:</b> ${esc(c.asist)}</p>`:''}
   ${sec('Resumen: incidencia por finca y blanco biológico')}<table class="t"><thead><tr><th>Turno</th><th>Finca</th><th>Cultivo</th><th>Blanco biológico</th>${W.map(w=>`<th>S${wS(w)}</th>`).join('')}<th>Umbral</th><th>Meta S${wS(nw)}</th><th>Resultado S${wS(nw)}</th></tr></thead>
    ${its.map((it,i)=>{const o=I[it.key]||{w:{},row:{}},u=umbralDe(it.blanco,o.row[c.wk]?o.row[c.wk][6]:null),r=o.w[nw],m=pNum(it.meta),first=i===0||its[i-1].finca!==it.finca,nf=its.filter(y=>y.finca===it.finca).length;
      return `<tr style="${first&&i?'border-top:2px solid #1f5f3f':''}">${first?`<td class="c" rowspan="${nf}" data-l="Turno" style="vertical-align:top"><b>${turnoDe(c.wk,it.finca)}</b></td><td rowspan="${nf}" data-l="Finca" style="vertical-align:top"><b>${esc(it.finca)}</b></td>`:''}<td data-l="Cultivo">${esc(it.cultivo)}</td><td data-l="Blanco">${esc(it.blanco)}</td>${W.map(w=>`<td class="c" data-l="S${wS(w)}">${fP(o.w[w])}</td>`).join('')}<td class="c" data-l="Umbral">${fP(u)}</td><td class="c" data-l="Meta"><b>${m?fP(m.v):'—'}</b></td><td class="c" data-l="Resultado">${r!=null&&m?`<span class="${r<=m.v?'ok':'bad'}">${fP(r)} ${r<=m.v?'✔':'✘'}</span>`:'—'}</td></tr>`}).join('')}</table>
@@ -1245,13 +1251,14 @@ document.addEventListener('click',e=>{
     case 'umbreset':if(arm(b)){MP().umbrales={...UMB0};MP().umbDirty=true;save(true);render()}break;
     case 'cshuffle':shuffleOrden(comWk);render();toast('Orden sorteado');break;
     case 'ctxt':share('Citación comité MIPE',citaText(comWk));break;
-    case 'comnew':{let c=MP().comites.find(x=>x.wk===comWk);if(!c)c=newComite(comWk);comSel=c.id;comTab='edit';render();break}
-    case 'comopen':comSel=b.dataset.id;comTab='edit';render();break;
+    case 'comnew':{comFil={f:'',k:''};let c=MP().comites.find(x=>x.wk===comWk);if(!c)c=newComite(comWk);comSel=c.id;comTab='edit';render();break}
+    case 'comopen':comFil={f:'',k:''};comSel=b.dataset.id;comTab='edit';render();break;
     case 'comdel':if(arm(b)){MP().comites=MP().comites.filter(x=>x.id!==b.dataset.id);save(true);render();toast('Acta borrada')}break;
     case 'comsync':{const n=syncComite(curCom());save(true);render();toast(n?n+' citación(es) agregada(s)':'No hay citados nuevos')}break;
     case 'cmadd':{const c=curCom(),arr=getPath(c,b.dataset.p);arr.push(b.dataset.p.endsWith('diag')?{bloque:'',mejora:'',lc:'',comp:''}:{acc:'',sem:'',est:'prog'});c.upd=Date.now();save(true);comKeep=true;const y=scrollY;render();scrollTo(0,y);break}
     case 'cmdel':if(arm(b)){const c=curCom(),p=b.dataset.p.split('.'),j=+p.pop();getPath(c,p.join('.')).splice(j,1);c.upd=Date.now();save(true);comKeep=true;const y=scrollY;render();scrollTo(0,y)}break;
     case 'comprev':comTab='prev';render();break;
+    case 'cfil':comFil={f:b.dataset.f||'',k:b.dataset.k||''};render();{const e=$('.fbar'),h=$('header');if(e)scrollTo(0,e.getBoundingClientRect().top+scrollY-(h?h.offsetHeight:0)-8)}break;
     case 'compdf':{const c=curCom();download(clean('Acta comite MIPE semana '+wS(c.wk)+' '+wA(c.wk))+'.html',comDoc(c),'text/html').then(r=>{if(r==='dl')toast('Ábrelo y elige Guardar como PDF')});break}
     case 'comprint':window.print();break;
     case 'lcpend':lcPend=!lcPend;b.classList.toggle('on',lcPend);lcFilter();if(lcPend){const f=document.querySelector('details.lsec:not([style*="none"])');if(f)f.scrollIntoView({block:'start'});window.scrollBy(0,-130)}break;
