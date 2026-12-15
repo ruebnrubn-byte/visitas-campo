@@ -949,6 +949,18 @@ let comKeep=false;
 let comView=null,comTab='cita',comSel=null,comWk=null,comFil={f:'',k:''};
 const MP=()=>db.mipe||(db.mipe={rows:[],umbrales:{...UMB0},orden:{},comites:[],carga:null});
 const nk=s=>nrm(s).replace(/[^a-z0-9]+/g,' ').trim();
+const nks=s=>nk(s).replace(/ /g,'');
+/* Grupos de fincas que deben citarse siempre una seguida de la otra en el sorteo:
+   - cualquier finca con "Nombre: Subnombre" agrupa con las demás que compartan "Nombre" (p.ej. "Vista - Elite: Vista" y "Vista - Elite: Calandaima")
+   - pares adicionales declarados a mano aquí */
+const GRUPOS_EXTRA=[['floranova','rosascolombianas']];
+function grupoKey(raw){const s=String(raw||'');const i=s.indexOf(':');const base=nks(i>=0?s.slice(0,i):s);
+  for(const g of GRUPOS_EXTRA)if(g.includes(base))return g[0];
+  return base}
+function grupoBordes(ord,gkeyFn){const bs=[0,ord.length];for(let p=1;p<ord.length;p++)if(gkeyFn(ord[p-1])!==gkeyFn(ord[p]))bs.push(p);return[...new Set(bs)]}
+function insertGroup(ord,keys,gkeyFn){if(!keys.length)return;const g=gkeyFn(keys[0]);let idx=ord.findIndex(k=>gkeyFn(k)===g);
+  if(idx===-1){const bs=grupoBordes(ord,gkeyFn);ord.splice(bs[Math.floor(Math.random()*bs.length)],0,...keys)}
+  else{let end=idx+1;while(end<ord.length&&gkeyFn(ord[end])===g)end++;ord.splice(end,0,...keys)}}
 const wkey=(a,s)=>a*100+s, wA=k=>Math.floor(k/100), wS=k=>k%100;
 const wLab=k=>'Sem. '+wS(k)+' · '+wA(k);
 function weeksInYear(a){const d=new Date(Date.UTC(a,11,28)),dn=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-dn);const y0=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y0)/864e5+1)/7)}
@@ -1019,8 +1031,13 @@ function importMipe(file){
 /* ---------- citación ---------- */
 function citados(wk){const I=mIndex(),out=[];
   Object.entries(I).forEach(([k,o])=>{const v=o.w[wk];if(v==null)return;const u=umbralDe(o.meta.blanco,o.row[wk][6]);if(u==null)return;if(v>u)out.push({key:k,kid:kid(k),...o.meta,inc:v,umbral:u,w:o.w,row:o.row[wk]})});
-  const M=MP();M.ordenF=M.ordenF||{};const ord=M.ordenF[wk]||[];let changed=false;
-  [...new Set(out.map(x=>nk(x.finca)))].forEach(f=>{if(!ord.includes(f)){ord.splice(Math.floor(Math.random()*(ord.length+1)),0,f);changed=true}});
+  const M=MP();M.ordenF=M.ordenF||{};M.rawFinca=M.rawFinca||{};const ord=M.ordenF[wk]||[];let changed=false;
+  out.forEach(x=>{const k=nk(x.finca);if(!M.rawFinca[k]){M.rawFinca[k]=x.finca;changed=true}});
+  const gkeyFn=k=>grupoKey(M.rawFinca[k]||k);
+  const nuevos=[...new Set(out.map(x=>nk(x.finca)))].filter(f=>!ord.includes(f));
+  if(nuevos.length){const byG={};nuevos.forEach(k=>{(byG[gkeyFn(k)]=byG[gkeyFn(k)]||[]).push(k)});
+    Object.values(byG).forEach(keys=>{for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]]}insertGroup(ord,keys,gkeyFn)});
+    changed=true}
   if(changed||!M.ordenF[wk]){M.ordenF[wk]=ord;save()}
   out.forEach(x=>{x.turno=ord.indexOf(nk(x.finca))+1});
   return out.sort((a,b)=>a.turno-b.turno||b.inc-a.inc)}
@@ -1029,8 +1046,12 @@ function ordenarCom(c){const ord=(MP().ordenF||{})[c.wk]||[],I=mIndex();
   c.orden.sort((a,b)=>{const A=c.items[a],B=c.items[b];if(!A||!B)return 0;const t=ord.indexOf(nk(A.finca))-ord.indexOf(nk(B.finca));if(t)return t;
     const ia=(I[A.key]||{w:{}}).w[c.wk]||0,ib=(I[B.key]||{w:{}}).w[c.wk]||0;return ib-ia})}
 const turnoDe=(wk,finca)=>((MP().ordenF||{})[wk]||[]).indexOf(nk(finca))+1;
-function shuffleOrden(wk){const f=[...new Set(citados(wk).map(x=>nk(x.finca)))];for(let i=f.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[f[i],f[j]]=[f[j],f[i]]}
-  MP().ordenF[wk]=f;const c=MP().comites.find(c=>c.wk===wk);if(c){ordenarCom(c);c.upd=Date.now()}save(true)}
+function shuffleOrden(wk){const M=MP();const cs=citados(wk);const gkeyFn=k=>grupoKey(M.rawFinca[k]||k);
+  const keys=[...new Set(cs.map(x=>nk(x.finca)))];const groups={};keys.forEach(k=>{(groups[gkeyFn(k)]=groups[gkeyFn(k)]||[]).push(k)});
+  const clusters=Object.values(groups);
+  clusters.forEach(arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}});
+  for(let i=clusters.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[clusters[i],clusters[j]]=[clusters[j],clusters[i]]}
+  M.ordenF[wk]=clusters.flat();const c=M.comites.find(c=>c.wk===wk);if(c){ordenarCom(c);c.upd=Date.now()}save(true)}
 const w3=wk=>[wPrev(wPrev(wk)),wPrev(wk),wk];
 function arrow(a,b){if(a==null||b==null)return'';return b>a?'<span style="color:#b91c1c">▲</span>':b<a?'<span style="color:#0f8a4f">▼</span>':'<span style="color:#888">＝</span>'}
 
