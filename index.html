@@ -1449,8 +1449,8 @@ const H={
  Visitas:['ID visita','Acta','Finca','Fecha','Semana','Tipo','Técnico','Cargo técnico','Atendido por','Cargo','Objetivo','Puntos','Compromisos nuevos','Listas de chequeo','% Cumplimiento listas','Seguimiento cumplido','Observaciones generales','Recomendaciones generales','Próxima visita','Actualizado'],
  Puntos:['ID visita','Acta','Finca','Fecha','Tipo','Punto','Ubicación','Bloque','Variedad','Nave/válvula','Observaciones','Recomendación','Compromiso','Fecha ejecución','Semana','Responsable','Desde la lista','Fotos'],
  Seguimiento:['ID visita','Acta','Finca','Fecha','Tipo','Viene de','Ubicación','Tarea','Responsable','Fecha límite','Estado','Nueva fecha','Comentario'],
- Listas_resumen:['ID visita','Acta','Lista','Tipo de lista','Finca','Fecha','Tipo','Bloque','Cultivo','Variedad','Supervisor','% Cumplimiento','OK','No cumple','No aplica','Sin calificar','Observaciones / plan de acción'],
- Listas_items:['ID visita','Acta','Lista','Tipo de lista','Finca','Fecha','Bloque','Sección','Ítem','Descripción','Puntaje','Resultado','Puntos obtenidos','Observación','Compromiso','Responsable','Fecha ejecución','Semana','Fotos'],
+ Listas_resumen:['ID visita','Acta','Lista','Finca','Fecha','Tipo','Bloque','Cultivo','Variedad','Supervisor','% Cumplimiento','OK','No cumple','No aplica','Sin calificar','Observaciones / plan de acción','Tipo de lista'],
+ Listas_items:['ID visita','Acta','Lista','Finca','Fecha','Bloque','Sección','Ítem','Descripción','Puntaje','Resultado','Puntos obtenidos','Observación','Compromiso','Responsable','Fecha ejecución','Semana','Fotos','Tipo de lista'],
  Compromisos:['Código','Finca','Tipo','Acta origen','Fecha visita','Ubicación','Compromiso','Responsable','Fecha ejecución original','Fecha ejecución vigente','Estado actual','Vencido','Fecha del estado','Revisado en','Comentario']
 };
 const pctNum=p=>p==null?'':p/100;
@@ -1464,9 +1464,9 @@ function visitTables(v,up){
    Puntos:v.puntos.map((p,i)=>[...base,v.tipoVisita,i+1,ubicOf(p),p.general?'':p.bloque,p.general?'':p.variedad,p.general?'':p.nave,p.obs,p.rec,
      p.sinComp||!p.rec?'No':'Sí',p.sinComp?'':p.fechaComp,p.fechaComp&&!p.sinComp?isoWeek(p.fechaComp):'',p.sinComp||!p.rec?'':(p.resp||v.atendio||''),p.deLista?'Sí':'',fotosCell(p.fotos,up)]),
    Seguimiento:S.map(s=>[...base,v.tipoVisita,s.origen,s.ubic,s.accion,s.resp,s.fecha,EST[s.estado||''],s.estado==='reprog'?s.nuevaFecha:'',s.nota]).concat(v.tipoVisita==='MIPE'&&v.comSeg?v.comSeg.items.map(s=>[...base,v.tipoVisita,'Comité MIPE '+wLab(v.comSeg.wk),s.blanco+' · '+CTIPO[s.tipo],s.txt+(s.det?' ('+s.det+')':''),'Finca','',{ok:'Implementado',no:'No implementado',reprog:'En proceso','':'Sin revisar'}[s.estado||''],s.estado==='reprog'?s.nuevaFecha:'',s.nota]):[]),
-   Listas_resumen:LL.map(L=>{const q=lcScore(L);return[...base.slice(0,2),L.numero,tituloOf(tipoDe(L)),v.finca,v.fecha,v.tipoVisita,L.bloque,L.cultivo,L.variedad,L.supervisor,pctNum(q.pct),q.nOk,q.nNc,q.nNa,q.nPend,L.obsGen]}),
+   Listas_resumen:LL.map(L=>{const q=lcScore(L);return[...base.slice(0,2),L.numero,v.finca,v.fecha,v.tipoVisita,L.bloque,L.cultivo,L.variedad,L.supervisor,pctNum(q.pct),q.nOk,q.nNc,q.nNa,q.nPend,L.obsGen,tituloOf(tipoDe(L))]}),
    Listas_items:[].concat(...LL.map(L=>{const tipo=tipoDe(L),sn=Object.fromEntries(secsOf(tipo).map(s=>[s.c,s.n]));return itemsOf(tipo).map(i=>{const x=L.res[i.id]||{},nc=x.r==='nc';
-     return[...base.slice(0,2),L.numero,tituloOf(tipo),v.finca,v.fecha,L.bloque,i.sec+'. '+sn[i.sec],i.id,i.t,i.w,RL[x.r||''],x.r==='ok'?i.w:0,x.obs,nc?x.comp:'',nc?x.resp:'',nc?x.fecha:'',nc&&x.fecha?isoWeek(x.fecha):'',fotosCell(x.fotos,up)]})}))
+     return[...base.slice(0,2),L.numero,v.finca,v.fecha,L.bloque,i.sec+'. '+sn[i.sec],i.id,i.t,i.w,RL[x.r||''],x.r==='ok'?i.w:0,x.obs,nc?x.comp:'',nc?x.resp:'',nc?x.fecha:'',nc&&x.fecha?isoWeek(x.fecha):'',fotosCell(x.fotos,up),tituloOf(tipo)]})}))
   };
 }
 function compRows(){const lab={'':'Pendiente',ok:'Cumplido',no:'No cumplido',reprog:'Reprogramado',del:'Cancelado'};
