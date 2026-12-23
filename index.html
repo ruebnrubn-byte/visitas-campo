@@ -892,7 +892,7 @@ const LCCSS=`.acta .t th{background:#1f5f3f;color:#fff;font-weight:600}.acta .t 
 function lcBlockHTML(L,withHead){
   const tipo=tipoDe(L),SECS=secsOf(tipo),ITEMS=itemsOf(tipo);
   const s=lcScore(L),list=k=>ITEMS.filter(i=>lcRof(L,i.id)===k),NC=list('nc'),NA=list('na'),OK=list('ok'),PE=list('');const pc=pcolP(s.pct);
-  return `${withHead?`<div class="lch">${esc(L.numero)} · ${esc(lUb(L)||'Sin bloque')}${L.supervisor?' · Supervisor: '+esc(L.supervisor):''}</div>`:''}
+  return `${withHead?`<div class="lch"><b>${esc(tipoOf(tipo).corto)}</b> · ${esc(L.numero)} · ${esc(lUb(L)||'Sin bloque')}${L.supervisor?' · Supervisor: '+esc(L.supervisor):''}</div>`:''}
    <div class="res"><div class="big" style="border-color:${pc}">% Cumplimiento<b style="color:${pc}">${fpct(s.pct)}</b>${s.ok} de ${s.apl} pts aplicables</div>
    <div class="cnt"><div style="border-left-color:#0f8a4f">OK<b>${s.nOk}</b>${s.ok} pts</div><div style="border-left-color:#c2410c">No cumple<b>${s.nNc}</b>${s.nc} pts</div><div style="border-left-color:#7b8780">No aplica<b>${s.nNa}</b>${s.na} pts</div></div></div>
    <div class="stack">${s.nOk?`<span style="flex:${s.nOk};background:#0f8a4f"></span>`:''}${s.nNc?`<span style="flex:${s.nNc};background:#c2410c"></span>`:''}${s.nNa?`<span style="flex:${s.nNa};background:#7b8780"></span>`:''}</div>
