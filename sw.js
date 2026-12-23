@@ -1,7 +1,7 @@
 /* Visitas de campo: funcionamiento sin internet.
    La app se trae de la red cada vez que hay conexión (así llegan solas las actualizaciones)
    y, sin señal, se abre la última copia guardada en el equipo. */
-const CACHE = 'visitas-campo-v13';
+const CACHE = 'visitas-campo-v14';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

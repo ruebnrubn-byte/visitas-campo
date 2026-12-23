@@ -689,11 +689,15 @@ function resumenVisita(v,sec){
   const LL=LS(v).filter(L=>Object.values(L.res).some(x=>x.r)),S=v.seguimiento||[],sok=S.filter(s=>s.estado==='ok').length,srev=S.filter(s=>s.estado).length;
   const C=allComp(v),cL=C.filter(c=>c.lid).length,cP=C.filter(c=>c.pid).length,cG=C.length-cL-cP,nNotas=v.puntos.length;
   const box=(t,b,sub,col)=>`<div style="border:1px solid #cfd8d2;border-left:5px solid ${col||'#1f5f3f'};border-radius:6px;padding:7px 9px"><div style="font-size:10.5px;color:#555">${t}</div><b style="display:block;font-size:20px;color:${col||'#111'}">${b}</b><div style="font-size:10.5px;color:#555">${sub}</div></div>`;
-  const lc=LL.map(L=>{const q=lcScore(L);return box('Lista de chequeo'+(L.bloque?' · Bloque '+esc(L.bloque):''),fpct(q.pct),`OK ${q.nOk} · No cumple ${q.nNc} · N/A ${q.nNa}`,pcolP(q.pct))}).join('');
-  return sec('Resumen de la visita')+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${lc}
-   ${box('Observaciones del acta',nNotas,v.puntos.filter(p=>p.deLista).length?v.puntos.filter(p=>p.deLista).length+' anotadas durante la lista':'puntos revisados')}
+  const grid=cells=>`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${cells}</div>`;
+  const porTipo={};LL.forEach(L=>{(porTipo[tipoDe(L)]=porTipo[tipoDe(L)]||[]).push(L)});
+  const lc=TIPO_IDS.filter(t=>porTipo[t]).map(t=>{
+    const cells=porTipo[t].map(L=>{const q=lcScore(L);return box('Lista de chequeo'+(L.bloque?' · Bloque '+esc(L.bloque):''),fpct(q.pct),`OK ${q.nOk} · No cumple ${q.nNc} · N/A ${q.nNa}`,pcolP(q.pct))}).join('');
+    return `<div style="font-size:12.5px;font-weight:700;color:#1f5f3f;margin:8px 2px 4px">${esc(tituloOf(t))}</div>${grid(cells)}`}).join('');
+  const otras=`${box('Observaciones del acta',nNotas,v.puntos.filter(p=>p.deLista).length?v.puntos.filter(p=>p.deLista).length+' anotadas durante la lista':'puntos revisados')}
    ${box('Compromisos nuevos',C.length,[cL&&cL+' de la lista',cP&&cP+' de observaciones',cG&&cG+' generales'].filter(Boolean).join(' · ')||'sin compromisos','#9a3412')}
-   ${S.length?box('Seguimiento visita anterior',sok+' de '+S.length,srev<S.length?(S.length-srev)+' sin revisar':'cumplidos',sok===S.length?'#0f8a4f':'#b45309'):''}</div>`;
+   ${S.length?box('Seguimiento visita anterior',sok+' de '+S.length,srev<S.length?(S.length-srev)+' sin revisar':'cumplidos',sok===S.length?'#0f8a4f':'#b45309'):''}`;
+  return sec('Resumen de la visita')+lc+grid(otras);
 }
 const ACTACSS=`.acta{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#111;max-width:820px;margin:0 auto;padding:18px;background:#fff}
 .acta .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1f5f3f;padding-bottom:8px;margin-bottom:12px;gap:10px}
