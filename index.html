@@ -643,6 +643,33 @@ function puntosHTML(v){
 }
 
 /* ===== Consolidado finca + día ===== */
+function itemStatsHTML(vs){
+  const porTipo={};
+  vs.forEach(v=>LS(v).forEach(L=>{if(Object.values(L.res).some(x=>x.r))(porTipo[tipoDe(L)]=porTipo[tipoDe(L)]||[]).push(L)}));
+  const tipos=TIPO_IDS.filter(t=>porTipo[t]);
+  if(!tipos.length)return'';
+  const COL={ok:'#15803d',nc:'#b91c1c',na:'#6b7280'},LBL={ok:'Cumple',nc:'No cumple',na:'No aplica'};
+  const mini=r=>`<div class="prog" style="margin:4px 0 2px"><div class="bar">${[['ok',r.nOk],['nc',r.nNc],['na',r.nNa]].map(([k,c])=>c?`<span style="flex:${c};background:${RC[k]}"></span>`:'').join('')}${r.nPend?`<span style="flex:${r.nPend};background:transparent"></span>`:''}</div></div>`;
+  const hiBox=(t,r,key,label,col)=>!r||!r[key]?'':`<div style="border:1px solid #cfd8d2;border-left:5px solid ${col};border-radius:6px;padding:7px 9px"><div style="font-size:10.5px;color:#555">${label}</div><b style="display:block;font-size:13px;line-height:1.3">${esc(r.i.id)} · ${esc(r.i.t.slice(0,60))}${r.i.t.length>60?'…':''}</b>${mini(r)}<div style="font-size:10.5px;color:#555">${r[key]} de ${porTipo[t].length} lista(s)</div></div>`;
+  return tipos.map(t=>{
+    const Ls=porTipo[t],T=tipoOf(t);
+    const rows=itemsOf(t).map(i=>{
+      const det=Ls.map(L=>({L,r:lcRof(L,i.id)})),c={ok:0,nc:0,na:0,pend:0};
+      det.forEach(d=>c[d.r||'pend']++);
+      return{i,nOk:c.ok,nNc:c.nc,nNa:c.na,nPend:c.pend,det};
+    }).filter(r=>r.nOk+r.nNc+r.nNa>0);
+    if(!rows.length)return'';
+    const topNc=[...rows].sort((a,b)=>b.nNc-a.nNc)[0],topNa=[...rows].sort((a,b)=>b.nNa-a.nNa)[0],topOk=[...rows].sort((a,b)=>b.nOk-a.nOk)[0];
+    return `<div class="card"><h2>📊 Ítems más repetidos · ${esc(T.corto||T.titulo)}</h2><p class="muted" style="margin:0 0 2px">${Ls.length} lista(s) de chequeo de este tipo. Toca un ítem para ver en qué bloques cumplió, no cumplió o no aplicó.</p>
+      <p class="muted" style="margin:0 0 8px;font-size:11.5px">🟩 Cumple &nbsp; 🟧 No cumple &nbsp; ⬜ No aplica</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px">
+        ${hiBox(t,topNc,'nNc','Más incumplimiento',COL.nc)}${hiBox(t,topNa,'nNa','Más no aplica',COL.na)}${hiBox(t,topOk,'nOk','Más cumplimiento',COL.ok)}
+      </div>
+      ${[...rows].sort((a,b)=>b.nNc-a.nNc||b.nNa-a.nNa).map(r=>`<details class="lsec"><summary><span class="sn">${esc(r.i.id)}</span><span class="sum"><b>${esc(r.i.t)}</b>${mini(r)}<small class="ss">OK ${r.nOk} · No cumple ${r.nNc} · N/A ${r.nNa}${r.nPend?' · '+r.nPend+' sin calificar':''}</small></span></summary>
+        <div class="pbody" style="padding:6px 4px 10px">${['nc','ok','na'].map(code=>{const l=r.det.filter(d=>d.r===code);return l.length?`<p><span style="color:${COL[code]}">${LBL[code]} (${l.length})</span>${l.map(d=>esc(lUb(d.L)||d.L.numero)).join(', ')}</p>`:''}).join('')}</div></details>`).join('')}
+    </div>`;
+  }).join('');
+}
 function consolHTML(finca,fecha){
   const vs=sameDay(finca,fecha);let n=0;
   const body=vs.map(v=>v.puntos.map(p=>`<div class="pitem"><span class="num">${++n}</span><div class="pbody"><b>${esc(ubicOf(p))}${vs.length>1?`<span class="vtag">${esc(v.numero)}</span>`:''}</b>
@@ -654,6 +681,7 @@ function consolHTML(finca,fecha){
      return `<div class="pitem"><span class="num" style="background:${pcol(q.pct)};min-width:56px;font-size:13px">${fpct(q.pct)}</span><div class="pbody"><b>${esc(tipoOf(tipoDe(L)).corto||'')} · ${esc(lUb(L)||L.numero)}</b><p class="muted" style="margin:2px 0">OK ${q.nOk} · No cumple ${q.nNc} · N/A ${q.nNa}${q.nPend?' · '+q.nPend+' sin calificar':''}</p>
        ${NC.map(i=>{const x=L.res[i.id];return `<p><span>${i.id} · ${esc(i.t.slice(0,70))}${i.t.length>70?'…':''}</span>${x.comp?esc(x.comp)+(x.fecha?' · 📅 '+fdate(x.fecha):''):'<i>Sin compromiso escrito</i>'}</p>`}).join('')}
        <div class="btns"><button class="btn sm sec" data-act="golista" data-vid="${v.id}" data-l="${L.id}">Abrir lista</button></div></div></div>`}).join('')).join('')}</div>`:''}
+  ${itemStatsHTML(vs)}
   <div class="card">${body||'<div class="empty">Sin puntos guardados.</div>'}</div>
   ${gen?`<div class="card pbody">${gen}</div>`:''}`;
 }
