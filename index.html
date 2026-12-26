@@ -650,14 +650,6 @@ function itemStatsHTML(vs){
   if(!tipos.length)return'';
   const COL={ok:'#15803d',nc:'#b91c1c',na:'#6b7280'},LBL={ok:'Cumple',nc:'No cumple',na:'No aplica'};
   const mini=r=>`<div class="prog" style="margin:4px 0 2px"><div class="bar">${[['ok',r.nOk],['nc',r.nNc],['na',r.nNa]].map(([k,c])=>c?`<span style="flex:${c};background:${RC[k]}"></span>`:'').join('')}${r.nPend?`<span style="flex:${r.nPend};background:transparent"></span>`:''}</div></div>`;
-  const barChart=Ls=>{
-    const n=Ls.length,W=Math.max(300,n*56),H=150,PB=22,PL=26,PT=10,ih=H-PB-PT;
-    const bw=Math.min(34,(W-PL-8)/n*0.6),gap=(W-PL-8)/n;
-    const gl=[0,25,50,75,100].map(g=>{const y=PT+ih-ih*g/100;return `<line x1="${PL}" y1="${y}" x2="${W-4}" y2="${y}" stroke="#e3e8e5" stroke-width="1"/><text x="${PL-5}" y="${y+3}" font-size="9" fill="#8a9590" text-anchor="end">${g}</text>`}).join('');
-    const bars=Ls.map((L,idx)=>{const q=lcScore(L),pct=q.pct||0,x=PL+8+gap*idx+(gap-bw)/2,h=ih*Math.min(pct,100)/100,y=PT+ih-h,col=pcolP(pct),lbl=L.bloque?'B'+esc(L.bloque):'—';
-      return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="3" fill="${col}"><title>${esc(lUb(L)||L.numero)}: ${fpct(pct)}</title></rect><text x="${x+bw/2}" y="${y-4}" font-size="10" font-weight="700" fill="${col}" text-anchor="middle">${fpct(pct)}</text><text x="${x+bw/2}" y="${PT+ih+14}" font-size="9.5" fill="#555" text-anchor="middle">${lbl}</text>`}).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:${W}px;display:block" role="img" aria-label="Porcentaje de cumplimiento por bloque">${gl}${bars}</svg>`;
-  };
   const hiBox=(t,r,key,label,col)=>!r||!r[key]?'':`<div style="border:1px solid #cfd8d2;border-left:5px solid ${col};border-radius:6px;padding:7px 9px"><div style="font-size:10.5px;color:#555">${label}</div><b style="display:block;font-size:13px;line-height:1.3">${esc(r.i.id)} · ${esc(r.i.t.slice(0,60))}${r.i.t.length>60?'…':''}</b>${mini(r)}<div style="font-size:10.5px;color:#555">${r[key]} de ${porTipo[t].length} lista(s)</div></div>`;
   return tipos.map(t=>{
     const Ls=porTipo[t],T=tipoOf(t);
@@ -668,7 +660,7 @@ function itemStatsHTML(vs){
     }).filter(r=>r.nOk+r.nNc+r.nNa>0);
     if(!rows.length)return'';
     const topNc=[...rows].sort((a,b)=>b.nNc-a.nNc)[0],topNa=[...rows].sort((a,b)=>b.nNa-a.nNa)[0],topOk=[...rows].sort((a,b)=>b.nOk-a.nOk)[0];
-    return `<div class="card"><h2>📈 % de cumplimiento por bloque · ${esc(T.corto||T.titulo)}</h2><p class="muted" style="margin:0 0 8px;font-size:11px">🟩 ≥90% &nbsp; 🟧 75-89% &nbsp; 🟥 &lt;75%</p>${barChart(Ls)}</div>
+    return `<div class="card"><h2>📈 % de cumplimiento por bloque · ${esc(T.corto||T.titulo)}</h2>${barLeyenda}${barChartListas(Ls)}</div>
     <div class="card"><h2>📊 Ítems más repetidos · ${esc(T.corto||T.titulo)}</h2><p class="muted" style="margin:0 0 2px">${Ls.length} lista(s) de chequeo de este tipo. Toca un ítem para ver en qué bloques cumplió, no cumplió o no aplicó.</p>
       <p class="muted" style="margin:0 0 8px;font-size:11.5px">🟩 Cumple &nbsp; 🟧 No cumple &nbsp; ⬜ No aplica</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px">
@@ -729,8 +721,7 @@ function resumenVisita(v,sec){
   const grid=cells=>`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">${cells}</div>`;
   const porTipo={};LL.forEach(L=>{(porTipo[tipoDe(L)]=porTipo[tipoDe(L)]||[]).push(L)});
   const lc=TIPO_IDS.filter(t=>porTipo[t]).map(t=>{
-    const cells=porTipo[t].map(L=>{const q=lcScore(L);return box('Lista de chequeo'+(L.bloque?' · Bloque '+esc(L.bloque):''),fpct(q.pct),`OK ${q.nOk} · No cumple ${q.nNc} · N/A ${q.nNa}`,pcolP(q.pct))}).join('');
-    return `<div style="font-size:12.5px;font-weight:700;color:#1f5f3f;margin:8px 2px 4px">${esc(tituloOf(t))}</div>${grid(cells)}`}).join('');
+    return `<div style="font-size:12.5px;font-weight:700;color:#1f5f3f;margin:8px 2px 4px">${esc(tituloOf(t))}</div>${barLeyenda}${barChartListas(porTipo[t])}`}).join('');
   const otras=`${box('Observaciones del acta',nNotas,v.puntos.filter(p=>p.deLista).length?v.puntos.filter(p=>p.deLista).length+' anotadas durante la lista':'puntos revisados')}
    ${box('Compromisos nuevos',C.length,[cL&&cL+' de la lista',cP&&cP+' de observaciones',cG&&cG+' generales'].filter(Boolean).join(' · ')||'sin compromisos','#9a3412')}
    ${S.length?box('Seguimiento visita anterior',sok+' de '+S.length,srev<S.length?(S.length-srev)+' sin revisar':'cumplidos',sok===S.length?'#0f8a4f':'#b45309'):''}`;
@@ -841,6 +832,15 @@ function lcScore(L,secC){const o={ok:0,nc:0,na:0,pend:0,nOk:0,nNc:0,nNa:0,nPend:
 const fpct=p=>p==null?'—':String(p).replace('.',',')+' %';
 const pcol=p=>p==null?'var(--mu)':p>=90?'var(--ok)':p>=75?'#b45309':'var(--bad)';
 const pcolP=p=>p==null?'#999':p>=90?'#0f8a4f':p>=75?'#b45309':'#b91c1c';
+function barChartListas(Ls){
+  const n=Ls.length,W=Math.max(300,n*56),H=150,PB=22,PL=26,PT=10,ih=H-PB-PT;
+  const bw=Math.min(34,(W-PL-8)/n*0.6),gap=(W-PL-8)/n;
+  const gl=[0,25,50,75,100].map(g=>{const y=PT+ih-ih*g/100;return `<line x1="${PL}" y1="${y}" x2="${W-4}" y2="${y}" stroke="#e3e8e5" stroke-width="1"/><text x="${PL-5}" y="${y+3}" font-size="9" fill="#8a9590" text-anchor="end">${g}</text>`}).join('');
+  const bars=Ls.map((L,idx)=>{const q=lcScore(L),pct=q.pct||0,x=PL+8+gap*idx+(gap-bw)/2,h=ih*Math.min(pct,100)/100,y=PT+ih-h,col=pcolP(pct),lbl=L.bloque?'B'+esc(L.bloque):'—';
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="3" fill="${col}"><title>${esc(lUb(L)||L.numero)}: ${fpct(pct)}</title></rect><text x="${x+bw/2}" y="${y-4}" font-size="10" font-weight="700" fill="${col}" text-anchor="middle">${fpct(pct)}</text><text x="${x+bw/2}" y="${PT+ih+14}" font-size="9.5" fill="#555" text-anchor="middle">${lbl}</text>`}).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:${W}px;display:block" role="img" aria-label="Porcentaje de cumplimiento por bloque">${gl}${bars}</svg>`;
+}
+const barLeyenda=`<p class="muted" style="margin:2px 0 8px;font-size:11px">🟩 ≥90% &nbsp; 🟧 75-89% &nbsp; 🟥 &lt;75%</p>`;
 const lUb=L=>[L.bloque&&'Bloque '+L.bloque,L.cultivo,L.variedad].filter(Boolean).join(' · ');
 function lcTag(v){return LS(v).map(L=>{const p=lcScore(L).pct;return `<span class="lctag" style="color:${pcol(p)}">✅ ${L.bloque?'B'+esc(L.bloque)+' ':''}${fpct(p)}</span>`}).join('')}
 
