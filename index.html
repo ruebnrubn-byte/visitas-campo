@@ -1352,7 +1352,7 @@ main.addEventListener('input',e=>{
   if(t.dataset.cm!==undefined){const c=curCom();if(c){setPath(c,t.dataset.cm,t.value);c.upd=Date.now();save()}return}
   if(t.dataset.cob!==undefined){const c=curCom();if(c){(c.fincas[t.dataset.cob]=c.fincas[t.dataset.cob]||{}).cob=t.value;c.upd=Date.now();save()}return}
   if(t.dataset.umb!==undefined){const n=pNum(t.value);if(n){MP().umbrales[t.dataset.umb]=n.v;MP().umbDirty=true;save()}return}
-  if(t.dataset.citameta!==undefined){const k=t.dataset.citameta;let c=MP().comites.find(x=>x.wk===comWk);if(!c)c=newComite(comWk);const id=kid(k);if(!c.items[id]){const x=citados(comWk).find(y=>y.key===k);if(x){c.items[id]=mkItem(x);if(!c.orden.includes(id))c.orden.push(id)}}if(c.items[id]){c.items[id].meta=t.value;c.upd=Date.now();const y=scrollY;save(true);render();scrollTo(0,y)}return}
+  if(t.dataset.citameta!==undefined){const k=t.dataset.citameta;let c=MP().comites.find(x=>x.wk===comWk);if(!c)c=newComite(comWk);const id=kid(k);if(!c.items[id]){const x=citados(comWk).find(y=>y.key===k);if(x){c.items[id]=mkItem(x);if(!c.orden.includes(id))c.orden.push(id)}}if(c.items[id]){c.items[id].meta=t.value;c.upd=Date.now();save()}const nb=$('[data-act="comnew"]');if(nb)nb.textContent='📝 Abrir acta del comité';return}
   if(!v)return;
   if(t.dataset.k){v[t.dataset.k]=t.value;if(t.dataset.k==='finca'||t.dataset.k==='fecha'){$('#hdr h1').innerHTML=`${esc(v.finca||'Nueva visita')}<small>${esc(v.numero)} · ${fdate(v.fecha)}</small>`}touch()}
   else if(t.dataset.cs){const it=v.comSeg.items[+t.closest('[data-ci2]').dataset.ci2];it[t.dataset.cs]=t.value;touch()}
