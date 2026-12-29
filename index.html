@@ -1818,6 +1818,7 @@ render();initDir();
     etiqueta();
     if(enVisita&&typeof tab!=='undefined'&&tab==='general'){const v=visita();if(v&&v.tipoVisita){const tb=q('#main .tv [data-act="tv"]');const c=tb&&tb.closest('.card');if(c)c.remove()}}
     contarPendientes();
+    if(enVisita&&typeof tab!=='undefined'&&tab==='puntos'&&!q('#pegarCard')){const m=q('#main');if(m){const d=document.createElement('div');d.id='pegarCard';d.className='card noprint';d.innerHTML='<p class="muted" style="margin:0 0 6px">¿Ya tienes el acta armada por Claude?</p><button type="button" class="btn full" data-dict="pegar" style="background:#1d4ed8;color:#fff">📋 Pegar acta</button>';m.append(d)}}
     const tb=q('#tabs');if(tb)tb.querySelectorAll('button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
     if(enVisita&&typeof tab!=='undefined'&&tab==='grabadora'){
       const m=q('#main');if(m&&!q('#dictCard')){m.innerHTML='<div id="dictCard" class="card noprint"></div>';window.scrollTo(0,0)}
@@ -1909,6 +1910,9 @@ render();initDir();
     const a=id?(await notas()).find(x=>x.id===id):null;
     document.querySelectorAll('#dictCard .dmenu').forEach(m=>{if(ac!=='menu'||!b.parentNode.contains(m))m.hidden=true});
     if(ac==='menu'){const m=b.parentNode.querySelector('.dmenu');if(m)m.hidden=!m.hidden;return}
+    if(ac==='pegar'){abrirPegar();return}
+    if(ac==='pacerrar'){q('#sheet').innerHTML='';actaLeida=null;return}
+    if(ac==='pallenar'){llenarVisita();return}
     if(ac==='btipo'){const v=visita();if(v&&!(rec&&rec.state!=='inactive')){localStorage.setItem('dict_tipo_'+v.id,b.dataset.t);alRender();toast('Las próximas notas quedan como '+b.dataset.t)}}
     else if(ac==='subir'){const p=(await notas()).filter(x=>!x.subido);if(!p.length){toast('No hay notas pendientes');return}
       if(!cfg().url){subir(p[0]);return}b.disabled=true;let ok=0;for(let i=0;i<p.length;i++){b.textContent='Subiendo '+(i+1)+' de '+p.length+'…';if(await subir(p[i],true))ok++}
@@ -1927,6 +1931,98 @@ render();initDir();
   window.addEventListener('beforeunload',e=>{if(rec&&rec.state!=='inactive'){e.preventDefault();e.returnValue=''}});
   document.addEventListener('visibilitychange',async()=>{if(rec&&rec.state!=='inactive'&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
 
+  /* ===== Pegar acta: Claude arma el acta como texto con etiquetas y aquí se llena la visita ===== */
+  const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+  const nrmTxt=t=>nrm(t).replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+  function fechaDe(t){t=String(t||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);if(m)return m[1]+'-'+p2(+m[2])+'-'+p2(+m[3]);
+    m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(t);if(m)return m[3]+'-'+p2(+m[2])+'-'+p2(+m[1]);return ''}
+  function respDe(t){const n=nrm(t);if(!n)return{respTipo:'Finca',resp:'Finca'};if(n.startsWith('APOYO'))return{respTipo:'Apoyo fincas',resp:'Apoyo fincas'};if(n==='FINCA')return{respTipo:'Finca',resp:'Finca'};return{respTipo:'Otro',resp:String(t).trim()}}
+  const ETQ={'ACTA':'acta','OBJETIVO':'objetivo','ATENDIO':'atendio','ATENDIDO POR':'atendio','PUNTO':'punto','OBS':'obs','OBSERVACION':'obs','OBSERVACIONES':'obs','REC':'rec','RECOMENDACION':'rec','SEGUIMIENTO':'seg','TAREA ANTERIOR':'seg','OBS GENERAL':'obsgen','OBSERVACIONES GENERALES':'obsgen','REC GENERAL':'recgen','RECOMENDACIONES GENERALES':'recgen','COMPROMISO':'comp','COMPROMISO GENERAL':'comp','PROXIMA':'prox','PROXIMA VISITA':'prox'};
+  function leerActa(texto,v){
+    const r={acta:'',objetivo:'',atendio:'',cargoFin:'',puntos:[],seg:[],obsGen:'',recGen:'',comp:[],prox:'',nolei:[]};
+    let pt=null,ult=null;
+    const nuevoPunto=()=>({id:uid(),hora:nowT(),general:false,bloque:'',variedad:'',nave:'',obs:'',rec:'',fechaComp:'',respTipo:'',resp:'',sinComp:false,fotos:[]});
+    String(texto||'').split(/\r?\n/).forEach(lin=>{
+      const l=lin.replace(/^[\s\-•*]+/,'').replace(/^#\s*/,'').trimEnd();if(!l.trim())return;
+      if(/^SIN COMPROMISO$/.test(nrm(l))){if(pt){pt.sinComp=true;pt.rec='';}ult=null;return}
+      const m=/^([^:|]{2,30}):\s*(.*)$/.exec(l);let k=m?ETQ[nrm(m[1])]:null;
+      if(!k&&/^ACTA\s+/i.test(l.trim())){r.acta=l.trim().replace(/^ACTA\s+/i,'');return}
+      if(!k){if(ult){ult.o[ult.c]=(ult.o[ult.c]?ult.o[ult.c]+'\n':'')+l.trim()}else r.nolei.push(l.trim());return}
+      const val=m[2].trim(),pz=val.split('|').map(x=>x.trim());
+      if(k==='acta'){r.acta=val;ult=null}
+      else if(k==='objetivo'){r.objetivo=val;ult={o:r,c:'objetivo'}}
+      else if(k==='atendio'){r.atendio=pz[0]||'';r.cargoFin=pz[1]||'';ult=null}
+      else if(k==='punto'){pt=nuevoPunto();r.puntos.push(pt);ult=null;
+        if(nrm(pz[0])==='GENERAL'&&pz.length===1)pt.general=true;
+        else{pt.bloque=(pz[0]||'').replace(/^bloque\s*/i,'');pt.variedad=pz[1]||'';pt.nave=pz[2]||''}}
+      else if(k==='obs'){if(!pt){pt=nuevoPunto();pt.general=true;r.puntos.push(pt)}pt.obs=val;ult={o:pt,c:'obs'}}
+      else if(k==='rec'){if(!pt){pt=nuevoPunto();pt.general=true;r.puntos.push(pt)}pt.rec=pz[0]||'';const rr=respDe(pz[1]);pt.respTipo=rr.respTipo;pt.resp=rr.resp;pt.fechaComp=fechaDe(pz[2])||addDays(v.fecha||today(),7);pt.sinComp=false;ult={o:pt,c:'rec'}}
+      else if(k==='seg'){const e=nrm(pz[1]);const est=/^(HECHA|HECHO|CUMPLIDA|CUMPLIDO|OK|SI)/.test(e)?'ok':/^(NO)/.test(e)?'no':/^REPROG/.test(e)?'reprog':'';r.seg.push({tarea:pz[0]||'',estado:est,nuevaFecha:fechaDe(pz[2]),nota:pz[3]||''});ult=null}
+      else if(k==='obsgen'){r.obsGen=val;ult={o:r,c:'obsGen'}}
+      else if(k==='recgen'){r.recGen=val;ult={o:r,c:'recGen'}}
+      else if(k==='comp'){r.comp.push({accion:pz[0]||'',resp:pz[1]||'',fecha:fechaDe(pz[2])});ult=null}
+      else if(k==='prox'){r.prox=fechaDe(val);ult=null}
+    });
+    // emparejar seguimiento con las tareas de la visita anterior
+    const S=v.seguimiento||[];
+    r.seg.forEach(s=>{const n=nrmTxt(s.tarea);s.idx=S.findIndex(x=>nrmTxt(x.accion)===n);
+      if(s.idx<0&&n.length>5)s.idx=S.findIndex(x=>{const a=nrmTxt(x.accion);return a.includes(n)||n.includes(a)})});
+    return r;
+  }
+  function resumenActa(r,v){
+    const conC=r.puntos.filter(p=>p.rec&&!p.sinComp).length, segOk=r.seg.filter(s=>s.idx>=0&&s.estado), segNo=r.seg.filter(s=>s.idx<0||!s.estado);
+    const EST={ok:'hecha',no:'no hecha',reprog:'reprogramada'};
+    const li=[];
+    if(r.puntos.length)li.push(r.puntos.length+' punto(s)'+(conC?' ('+conC+' con compromiso)':''));
+    segOk.forEach(s=>li.push('Tarea anterior «'+esc(s.tarea.slice(0,50))+'»: '+EST[s.estado]));
+    if(r.comp.length)li.push(r.comp.length+' compromiso(s) general(es)');
+    if(r.objetivo)li.push('Objetivo de la visita');
+    if(r.atendio)li.push('Atendido por: '+esc(r.atendio)+(r.cargoFin?' ('+esc(r.cargoFin)+')':''));
+    if(r.obsGen)li.push('Observaciones generales');
+    if(r.recGen)li.push('Recomendaciones generales');
+    if(r.prox)li.push('Próxima visita: '+fdate(r.prox));
+    const av=[];
+    if(r.acta&&nrmTxt(r.acta)!==nrmTxt(v.numero))av.push('El texto dice acta '+esc(r.acta)+', pero estás en la visita '+esc(v.numero)+'.');
+    segNo.forEach(s=>av.push('No encontré en esta visita la tarea anterior «'+esc(s.tarea.slice(0,60))+'»'+(s.idx>=0?' (falta el estado)':'')+': no se marca.'));
+    if(r.nolei.length)av.push(r.nolei.length+' línea(s) sin etiqueta que no se usan: «'+esc(r.nolei[0].slice(0,50))+'»…');
+    return {li,av,vacio:!li.length};
+  }
+  let actaLeida=null;
+  function abrirPegar(){
+    const v=visita();if(!v)return;
+    q('#sheet').innerHTML=`<div class="sheetbg"><div class="sheet" id="pegarPanel">
+      <h2>Pegar acta<button type="button" data-dict="pacerrar" aria-label="Cerrar">×</button></h2>
+      <p class="muted" style="margin:0">Pega aquí el texto que te pasó Claude. Nada se guarda hasta que tocas «Llenar la visita».</p>
+      <textarea id="pegarTxt" rows="9" placeholder="ACTA ${esc(v.numero)}&#10;OBJETIVO: …&#10;PUNTO: 12 | Freedom | 3&#10;OBS: …&#10;REC: … | Finca | 2027-01-05" style="font-family:ui-monospace,Consolas,monospace;font-size:13px;margin-top:8px"></textarea>
+      <div id="pegarPrev"></div>
+      <div class="btns"><button type="button" class="btn" data-dict="pallenar" id="pegarOk" disabled>Llenar la visita</button><button type="button" class="btn sec" data-dict="pacerrar">Cancelar</button></div>
+    </div></div>`;
+    const ta=q('#pegarTxt');ta.addEventListener('input',()=>previsualizar());ta.focus();
+  }
+  function previsualizar(){
+    const v=visita();const t=q('#pegarTxt').value;actaLeida=t.trim()?leerActa(t,v):null;
+    const box=q('#pegarPrev'),ok=q('#pegarOk');
+    if(!actaLeida){box.innerHTML='';ok.disabled=true;return}
+    const s=resumenActa(actaLeida,v);ok.disabled=s.vacio;
+    box.innerHTML=(s.vacio?'<div class="ro" style="margin-top:10px">No encontré nada para llenar. Revisa que las líneas empiecen con PUNTO:, OBS:, REC:, etc.</div>'
+      :`<div class="ro" style="margin-top:10px;background:#e7f6ed;border-left:4px solid var(--ok)"><b>Esto se va a llenar:</b><br>${s.li.map(x=>'✓ '+x).join('<br>')}<br><span class="muted">Los puntos se agregan a los que ya tengas. Finca, fecha, fotos y lista de chequeo no cambian.</span></div>`)
+      +(s.av.length?`<div class="ro" style="margin-top:8px;border-left:4px solid #b45309">${s.av.map(x=>'⚠️ '+x).join('<br>')}</div>`:'');
+  }
+  function llenarVisita(){
+    const v=visita(),r=actaLeida;if(!v||!r)return;
+    const sumar=(a,b)=>a&&b&&a.trim()!==b.trim()?a.trim()+'\n'+b:(b||a);
+    if(r.objetivo)v.objetivo=sumar(v.objetivo,r.objetivo);
+    if(r.atendio){v.atendio=r.atendio;if(r.cargoFin)v.cargoFin=r.cargoFin}
+    r.puntos.forEach(p=>{if(p.sinComp){p.rec='';p.fechaComp='';p.respTipo='';p.resp=''}v.puntos.push(p)});
+    const S=v.seguimiento||[];
+    r.seg.forEach(s=>{if(s.idx>=0&&s.estado){const x=S[s.idx];x.estado=s.estado;if(s.estado==='reprog'&&s.nuevaFecha)x.nuevaFecha=s.nuevaFecha;if(s.nota)x.nota=s.nota;delete x.fromPost}});
+    if(r.obsGen)v.obsGen=sumar(v.obsGen,r.obsGen);
+    if(r.recGen)v.recGen=sumar(v.recGen,r.recGen);
+    v.compromisos=v.compromisos||[];r.comp.forEach(c=>{if(c.accion)v.compromisos.push(c)});
+    if(r.prox)v.proxima=r.prox;
+    touch();q('#sheet').innerHTML='';actaLeida=null;render();
+    toast('✅ Visita llenada: revisa los puntos, General y Cierre');
+  }
   /* Se engancha al render() de la app sin cambiarlo */
   /* Notas por subir: se muestran en el botón ☁ del encabezado */
   let pendAud=0;
