@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5f3f">
+<title>Transcriptor y grabador de comités · MIRFE / MIPE</title>
+<style>
+  :root{--verde:#1f5f3f;--verde2:#2e7d55;--rojo:#c0392b;--gris:#6b7280;--fondo:#f4f6f5;--borde:#d9dfdc;--tarjeta:#fff;--ambar:#b7791f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:#1b1f1d;font-size:15px}
+  header{background:var(--verde);color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
+  header h1{font-size:19px;margin:0}
+  header a{color:#d6efe1;text-decoration:none;font-size:14px}
+  nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--borde);padding:0 16px;position:sticky;top:46px;z-index:4}
+  nav button{background:none;color:#374151;border-radius:0;border-bottom:3px solid transparent;padding:12px 14px;font-weight:600}
+  nav button.activo{color:var(--verde);border-bottom-color:var(--verde)}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:16px;margin-bottom:14px}
+  .tarjeta h2{font-size:16px;margin:0 0 10px;color:var(--verde)}
+  label{font-size:13px;color:var(--gris);display:block;margin-bottom:3px}
+  select,input,textarea{font:inherit;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;background:#fff;width:100%}
+  textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.45;min-height:120px;resize:vertical}
+  .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;border:0;border-radius:8px;padding:9px 14px;background:var(--verde2);color:#fff;cursor:pointer}
+  button.sec{background:#e8eeeb;color:#1b1f1d}
+  button.peligro{background:#fbe9e7;color:var(--rojo)}
+  button.grande{font-size:17px;padding:14px 22px;font-weight:600}
+  button.rojo{background:var(--rojo)}
+  button:disabled{opacity:.5;cursor:default}
+  .oculto{display:none!important}
+  .aviso{font-size:14px;padding:10px 12px;border-radius:8px;background:#fff7e0;border:1px solid #f1d98a;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .aviso.error{background:#fdecea;border-color:#f5b7b1}
+  .aviso.ok{background:#e7f6ed;border-color:#a9dcbc}
+  .aviso button{padding:3px 8px;font-size:12px}
+  .barra{height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden}
+  .barra div{height:100%;width:0;background:var(--verde2);transition:width .2s}
+  .medidor{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:13px;color:var(--gris);margin-top:6px}
+  #reloj{font-variant-numeric:tabular-nums;font-size:34px;font-weight:600}
+  .item{border:1px solid var(--borde);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff}
+  .item .cab{display:grid;grid-template-columns:110px 1.2fr 140px 90px auto;gap:8px;align-items:end}
+  .item .nombre{font-size:12px;color:var(--gris);margin-top:6px;word-break:break-all}
+  .item audio{width:100%;height:36px;margin-top:8px}
+  .etq{font-size:12px;padding:3px 9px;border-radius:10px;background:#e8eeeb;white-space:nowrap}
+  .etq.listo{background:#dff3e7;color:var(--verde)}
+  .etq.trabajando{background:#fff3cd;color:#7a5a00}
+  .etq.error{background:#fdecea;color:var(--rojo)}
+  .resultado{margin-top:8px}
+  .mini{font-size:12px;color:var(--gris)}
+  .grupo-tit{font-weight:700;color:var(--verde);margin:16px 0 6px;font-size:14px}
+  details summary{cursor:pointer;font-weight:600;color:var(--verde)}
+  details{line-height:1.5}
+  code{background:#eef2f0;padding:1px 5px;border-radius:4px;font-size:13px}
+  ol li{margin-bottom:4px}
+  @media (max-width:760px){.item .cab{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗒️ Transcriptor y grabador de comités</h1>
+  <a href="./">Visitas de campo</a>
+</header>
+<nav>
+  <button data-pest="audios" class="activo">Audios y transcripción</button>
+  <button data-pest="grabar">Grabar comité</button>
+  <button data-pest="ajustes">Ajustes y ayuda</button>
+</nav>
+<main>
+  <div id="avisos"></div>
+
+  <!-- ===================== AUDIOS ===================== -->
+  <section id="p-audios">
+    <div class="tarjeta">
+      <h2>1. Traer los audios</h2>
+      <div class="fila">
+        <button id="btnDrive">⬇️ Traer pendientes de Drive</button>
+        <button class="sec" id="btnArchivos">📁 Cargar audios del computador</button>
+        <input type="file" id="archivos" accept="audio/*,video/*,.webm,.weba,.m4a,.ogg,.opus,.mp3,.wav,.mp4" multiple class="oculto">
+        <span class="mini" id="estadoDrive"></span>
+      </div>
+      <p class="mini" style="margin:8px 0 0">Del celular llegan con nombre <code>MIRFE_Vista_2026-12-28_10-15.webm</code>: de ahí salen tipo, finca, fecha y hora. Si un audio no trae ese nombre, completa los datos a mano en su fila.</p>
+    </div>
+
+    <div class="tarjeta">
+      <h2>2. Transcribir</h2>
+      <div class="fila">
+        <button class="grande" id="btnTranscribirTodo">▶️ Transcribir pendientes</button>
+        <button class="sec oculto" id="btnParar">⏹ Parar después del audio actual</button>
+        <span class="mini" id="estadoModelo">Modelo sin cargar</span>
+      </div>
+      <div class="barra oculto" id="barraModelo" style="margin-top:10px"><div></div></div>
+      <p class="mini" id="infoModelo" style="margin:6px 0 0"></p>
+    </div>
+
+    <div class="tarjeta">
+      <div class="fila" style="justify-content:space-between">
+        <h2 style="margin:0">3. Textos listos para las actas</h2>
+        <div class="fila">
+          <select id="filtroTipo" style="width:auto"><option value="">MIRFE y MIPE</option><option>MIRFE</option><option>MIPE</option></select>
+          <select id="filtroEstado" style="width:auto"><option value="">Todos</option><option value="pendiente">Sin transcribir</option><option value="listo">Transcritos</option></select>
+          <button id="btnCopiarTodo">📋 Copiar todo</button>
+          <button class="sec" id="btnExportar">💾 Exportar .txt</button>
+          <button class="peligro" id="btnLimpiar">Quitar transcritos de la lista</button>
+        </div>
+      </div>
+      <p class="mini" id="resumen"></p>
+      <div id="lista"></div>
+    </div>
+  </section>
+
+  <!-- ===================== GRABAR ===================== -->
+  <section id="p-grabar" class="oculto">
+    <div class="tarjeta">
+      <h2>Grabar el comité de Teams (solo audio)</h2>
+      <div class="rejilla">
+        <div><label>Tipo</label><select id="gTipo"><option>MIRFE</option><option>MIPE</option></select></div>
+        <div><label>Finca o grupo</label><input id="gFinca" list="listaFincas" placeholder="Ej.: Vista, Todas las fincas"></div>
+        <div><label>Micrófono</label><select id="gMic"><option value="">Micrófono predeterminado</option><option value="no">No grabar mi micrófono</option></select></div>
+      </div>
+      <div class="fila" style="margin-top:14px">
+        <button class="grande" id="btnGrabar">⏺ Iniciar grabación</button>
+        <button class="sec oculto" id="btnPausaG">Pausar</button>
+        <span id="reloj">00:00</span>
+      </div>
+      <div class="medidor"><span>Audio de Teams</span><div class="barra"><div id="nivelTeams"></div></div></div>
+      <div class="medidor"><span>Tu micrófono</span><div class="barra"><div id="nivelMic"></div></div></div>
+      <div class="rejilla" style="margin-top:10px">
+        <div><label>Volumen de Teams: <span id="vT">100</span>%</label><input type="range" id="volTeams" min="0" max="200" value="100"></div>
+        <div><label>Volumen de tu micrófono: <span id="vM">100</span>%</label><input type="range" id="volMic" min="0" max="200" value="100"></div>
+      </div>
+      <p class="mini">El audio se guarda cada 10 segundos en el navegador. Si se cierra Chrome o se apaga el equipo, al volver a abrir esta página se recupera lo grabado. Al terminar se descarga el archivo y queda en la lista de audios para transcribir.</p>
+    </div>
+    <div class="tarjeta">
+      <details open>
+        <summary>Cómo se graba el audio de Teams</summary>
+        <ol>
+          <li><b>Teams en el navegador</b> (teams.microsoft.com en otra pestaña): al tocar <b>Iniciar grabación</b>, elige la pestaña <b>Pestaña de Chrome</b> › la de Teams, y deja activado <b>Compartir audio de la pestaña</b>.</li>
+          <li><b>Teams de escritorio</b>: elige <b>Pantalla completa</b> y activa <b>Compartir también el audio del sistema</b> (abajo a la izquierda, solo en Windows). Se graba todo lo que suene en el computador, así que silencia otros sonidos.</li>
+          <li><b>Tu voz</b> no viene en el audio de Teams: por eso también se graba tu micrófono. Usa <b>audífonos</b> para que no se grabe el eco de los parlantes.</li>
+          <li>Se pide compartir pantalla solo porque Chrome lo exige para el audio; <b>no se guarda video</b>.</li>
+          <li>Si en Teams presentas tu pantalla, no pasa nada: la grabación sigue.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===================== AJUSTES ===================== -->
+  <section id="p-ajustes" class="oculto">
+    <div class="tarjeta">
+      <h2>Conexión con Google Drive</h2>
+      <p class="mini">La misma dirección y clave del receptor que pusiste en el grabador del celular. Se guardan solo en este computador.</p>
+      <div class="rejilla">
+        <div style="grid-column:span 2"><label>Dirección del receptor (termina en /exec)</label><input id="urlScript" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div><label>Clave</label><input id="claveScript"></div>
+      </div>
+      <label style="margin-top:10px;display:flex;gap:8px;align-items:center;color:#1b1f1d;font-size:14px"><input type="checkbox" id="moverAlTerminar" style="width:auto" checked> Al transcribir un audio de Drive, guardar el texto en <b>Transcripciones</b> y pasar el audio a <b>Transcritos</b></label>
+      <div class="fila" style="margin-top:10px"><button id="btnGuardar">Guardar</button><button class="sec" id="btnProbar">Probar conexión</button><span class="mini" id="estadoAjustes"></span></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Modelo de transcripción (Whisper)</h2>
+      <div class="rejilla">
+        <div><label>Tamaño</label>
+          <select id="modelo">
+            <option value="onnx-community/whisper-tiny">Muy rápido · menos preciso (≈ 40 MB)</option>
+            <option value="onnx-community/whisper-base" selected>Equilibrado (≈ 80 MB)</option>
+            <option value="onnx-community/whisper-small">Más preciso · más lento (≈ 250 MB)</option>
+          </select></div>
+        <div><label>Procesador</label>
+          <select id="dispositivo">
+            <option value="auto" selected>Automático</option>
+            <option value="webgpu">Tarjeta gráfica (WebGPU)</option>
+            <option value="wasm">Solo procesador (más compatible)</option>
+          </select></div>
+      </div>
+      <p class="mini">El modelo se descarga la primera vez y queda guardado en el navegador (en la versión publicada con https). Las siguientes veces carga en segundos y no gasta datos. El audio nunca sale del computador: todo se transcribe aquí.</p>
+      <p class="mini" id="estadoCache"></p>
+    </div>
+    <div class="tarjeta">
+      <details>
+        <summary>Si no carga el modelo</summary>
+        <p>El modelo se baja de <code>huggingface.co</code> y la librería de <code>cdn.jsdelivr.net</code>. Si la red de la empresa bloquea alguno, saldrá un error al cargar. Opciones:</p>
+        <ol>
+          <li>Cárgalo una vez desde otra red (por ejemplo, compartiendo internet del celular). Queda guardado en el navegador y luego funciona en la red de la empresa.</li>
+          <li>Pide a sistemas que permitan esos dos sitios.</li>
+          <li>Mientras tanto, usa el tamaño <b>Muy rápido</b>, que descarga menos.</li>
+        </ol>
+        <p>Si el computador es lento, usa <b>Equilibrado</b> o <b>Muy rápido</b>. Como referencia, en un equipo de oficina sin tarjeta gráfica un audio de 10 minutos puede tardar entre 3 y 15 minutos según el tamaño.</p>
+      </details>
+    </div>
+  </section>
+  <datalist id="listaFincas"></datalist>
+</main>
+
+<!-- ===================== Código del trabajador de Whisper ===================== -->
+<script type="text/plain" id="codigoWorker">
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+env.allowLocalModels = false;
+let cacheOk = false;
+try { if (typeof caches !== "undefined") { await caches.open("transformers-cache"); cacheOk = true; } } catch (e) { cacheOk = false; }
+env.useBrowserCache = cacheOk;
+let asr = null, actual = "";
+self.postMessage({ t: "cache", ok: cacheOk });
+async function cargar(modelo, disp) {
+  let device = disp;
+  if (device === "auto") {
+    device = "wasm";
+    try { if (navigator.gpu) { const a = await navigator.gpu.requestAdapter(); if (a) device = "webgpu"; } } catch (e) {}
+  }
+  const progreso = p => self.postMessage({ t: "progreso", p });
+  const opciones = d => ({ device: d, dtype: d === "webgpu" ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8", progress_callback: progreso });
+  try { asr = await pipeline("automatic-speech-recognition", modelo, opciones(device)); }
+  catch (e) {
+    if (device !== "webgpu") throw e;
+    device = "wasm";
+    asr = await pipeline("automatic-speech-recognition", modelo, opciones(device));
+  }
+  actual = modelo + "|" + disp;
+  return device;
+}
+self.onmessage = async ev => {
+  const m = ev.data;
+  try {
+    if (m.t === "cargar") {
+      if (asr && actual === m.modelo + "|" + m.disp) { self.postMessage({ t: "listo", device: "ya cargado", n: m.n }); return; }
+      const device = await cargar(m.modelo, m.disp);
+      self.postMessage({ t: "listo", device, n: m.n });
+    } else if (m.t === "segmento") {
+      const out = await asr(m.audio, { language: "spanish", task: "transcribe", return_timestamps: false });
+      self.postMessage({ t: "texto", n: m.n, texto: (out && out.text || "").trim() });
+    }
+  } catch (e) {
+    self.postMessage({ t: "error", n: m.n, error: String(e && e.message || e) });
+  }
+};
+self.postMessage({ t: "arrancado" });
+</script>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const MOVIL = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const MODELO_DEF = MOVIL ? "onnx-community/whisper-tiny" : "onnx-community/whisper-base";
+const FINCAS = ["Santa Lucía","El Rosal","La Victoria","Vista","Pozo Azul","Normandía","Santa Bárbara","Calandaima","Flora Nova","Kumanday","Valdaya","Rosas Colombianas","Todas las fincas"];
+FINCAS.forEach(f => $("#listaFincas").appendChild(new Option(f)));
+function pad(n){ return String(n).padStart(2,"0"); }
+function mmss(s){ s = Math.max(0, Math.round(s||0)); const h = Math.floor(s/3600), m = Math.floor((s%3600)/60); return (h? h+":"+pad(m) : pad(m))+":"+pad(s%60); }
+function fechaLocal(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function sinTildes(t){ return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+function esc(t){ return String(t??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function aviso(html, tipo, ms){
+  const d = document.createElement("div"); d.className = "aviso "+(tipo||"");
+  d.innerHTML = "<div>"+html+"</div>"; const x = document.createElement("button"); x.className="sec"; x.textContent="Cerrar"; x.onclick=()=>d.remove(); d.appendChild(x);
+  $("#avisos").prepend(d); if (ms) setTimeout(()=>d.remove(), ms); return d;
+}
+function base64ABlob(b64, mime){ const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type:mime||"audio/webm"}); }
+function descargarBlob(blob, nombre){ const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=u; a.download=nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000); }
+
+// ---------- Pestañas ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("activo", x===b));
+  ["audios","grabar","ajustes"].forEach(p => $("#p-"+p).classList.toggle("oculto", p!==b.dataset.pest));
+  if (b.dataset.pest === "grabar") listarMicros();
+});
+
+// ---------- IndexedDB ----------
+let db;
+function abrirDB(){ return new Promise((res, rej) => { const r = indexedDB.open("transcriptor-comites", 1);
+  r.onupgradeneeded = () => { const d = r.result; d.createObjectStore("audios",{keyPath:"id"}); const t = d.createObjectStore("trozos",{autoIncrement:true}); t.createIndex("sesion","sesion"); d.createObjectStore("sesiones",{keyPath:"sesion"}); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function pedir(q){ return new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+function hecho(t){ return new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); }
+async function todos(){ return pedir(db.transaction("audios").objectStore("audios").getAll()); }
+async function guardar(a){ const t = db.transaction("audios","readwrite"); t.objectStore("audios").put(a); return hecho(t); }
+async function quitar(id){ const t = db.transaction("audios","readwrite"); t.objectStore("audios").delete(id); return hecho(t); }
+
+// ---------- Leer datos desde el nombre del archivo ----------
+function fincaBonita(slug){ const s = sinTildes(slug).toLowerCase(); const f = FINCAS.find(x => sinTildes(x).toLowerCase() === s); return f || slug.replace(/-/g," "); }
+function leerNombre(nombre){
+  const m = /^(MIRFE|MIPE)_(.+?)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})/i.exec(nombre);
+  const nota = /_lista(\.|_|$)/i.test(nombre) ? "Anotado durante la lista de chequeo" : "";
+  if (m) return {tipo:m[1].toUpperCase(), finca:fincaBonita(m[2]), fecha:m[3], hora:m[4]+":"+m[5], nota};
+  const f = /(\d{4}-\d{2}-\d{2})/.exec(nombre);
+  return {tipo:/mipe/i.test(nombre)?"MIPE":"MIRFE", finca:"", fecha:f? f[1] : "", hora:""};
+}
+
+// ---------- Lista ----------
+const enCurso = {}; // id -> {pct, msg}
+let urls = [];
+async function pintar(){
+  urls.forEach(u=>URL.revokeObjectURL(u)); urls = [];
+  const lista = (await todos()).sort((a,b) => (a.fecha+a.hora+a.nombre).localeCompare(b.fecha+b.hora+b.nombre));
+  const ft = $("#filtroTipo").value, fe = $("#filtroEstado").value;
+  const vis = lista.filter(a => (!ft || a.tipo===ft) && (!fe || (fe==="listo" ? a.estado==="listo" : a.estado!=="listo")));
+  const pend = lista.filter(a=>a.estado!=="listo").length;
+  $("#resumen").textContent = lista.length ? lista.length+" audio(s) · "+pend+" sin transcribir · "+(lista.length-pend)+" transcrito(s)" : "";
+  const c = $("#lista"); c.innerHTML = "";
+  if (!vis.length){ c.innerHTML = '<p class="mini">'+(lista.length? "No hay audios con este filtro." : "Todavía no hay audios. Trae los pendientes de Drive, carga archivos o graba un comité.")+'</p>'; return; }
+  let grupo = "";
+  vis.forEach(a => {
+    const g = (a.tipo||"—")+" · "+(a.finca||"Sin finca")+" · "+(a.fecha||"Sin fecha");
+    if (g !== grupo){ grupo = g; const h = document.createElement("div"); h.className="grupo-tit"; h.textContent = g; c.appendChild(h); }
+    c.appendChild(fila(a));
+  });
+}
+function etiqueta(a){
+  if (enCurso[a.id]) return '<span class="etq trabajando">'+esc(enCurso[a.id].msg)+'</span>';
+  if (a.estado==="listo") return '<span class="etq listo">Transcrito'+(a.movido?" · en Drive":"")+'</span>';
+  if (a.estado==="error") return '<span class="etq error">Error</span>';
+  return '<span class="etq">Sin transcribir</span>';
+}
+function fila(a){
+  const d = document.createElement("div"); d.className="item"; d.id = "it-"+a.id;
+  d.innerHTML = '<div class="cab">'+
+    '<div><label>Tipo</label><select data-c="tipo"><option'+(a.tipo==="MIRFE"?" selected":"")+'>MIRFE</option><option'+(a.tipo==="MIPE"?" selected":"")+'>MIPE</option></select></div>'+
+    '<div><label>Finca o grupo</label><input data-c="finca" list="listaFincas" value="'+esc(a.finca)+'"></div>'+
+    '<div><label>Fecha</label><input data-c="fecha" type="date" value="'+esc(a.fecha)+'"></div>'+
+    '<div><label>Hora</label><input data-c="hora" value="'+esc(a.hora)+'" placeholder="10:15"></div>'+
+    '<div class="fila" style="justify-content:flex-end">'+etiqueta(a)+'</div></div>'+
+    '<div class="nombre">'+esc(a.nombre)+' · '+(a.duracion? mmss(a.duracion)+" · " : "")+(a.blob? (a.blob.size/1048576).toFixed(1)+" MB" : "")+(a.origen==="drive"?" · de Drive":a.origen==="comite"?" · grabado aquí":" · del computador")+'</div>'+
+    '<div class="barra'+(enCurso[a.id]?"":" oculto")+'" style="margin-top:8px"><div style="width:'+(enCurso[a.id]? enCurso[a.id].pct : 0)+'%"></div></div>';
+  d.querySelectorAll("[data-c]").forEach(inp => inp.onchange = async () => { a[inp.dataset.c] = inp.value; await guardar(a); });
+  if (a.blob){ const au = document.createElement("audio"); au.controls = true; au.preload="none"; const u = URL.createObjectURL(a.blob); urls.push(u); au.src = u; d.appendChild(au); }
+  const acc = document.createElement("div"); acc.className="fila"; acc.style.marginTop="8px";
+  const bT = document.createElement("button"); bT.textContent = a.estado==="listo" ? "Transcribir de nuevo" : "Transcribir"; bT.className = a.estado==="listo"?"sec":""; bT.onclick = () => encolar([a.id], true);
+  const bC = document.createElement("button"); bC.className="sec"; bC.textContent="📋 Copiar"; bC.disabled = !a.texto; bC.onclick = () => copiar(bloqueTexto(a), bC);
+  const bD = document.createElement("button"); bD.className="sec"; bD.textContent="Descargar audio"; bD.disabled = !a.blob; bD.onclick = () => descargarBlob(a.blob, a.nombre);
+  const bX = document.createElement("button"); bX.className="peligro"; bX.textContent="Quitar de la lista"; bX.onclick = async () => {
+    if (!confirm("¿Quitar «"+a.nombre+"» de esta lista? "+(a.origen==="drive"?"En Drive no se borra nada.":"Si no lo has descargado, se pierde."))) return;
+    await quitar(a.id); pintar(); };
+  acc.append(bT,bC,bD,bX); d.appendChild(acc);
+  if (a.texto || a.estado==="listo"){
+    const ta = document.createElement("textarea"); ta.className="resultado"; ta.value = a.texto||""; ta.rows = Math.min(16, Math.max(5, (a.texto||"").split("\n").length+1));
+    ta.onchange = async () => { a.texto = ta.value; await guardar(a); };
+    d.appendChild(ta);
+  }
+  if (a.error) { const p = document.createElement("p"); p.className="mini"; p.style.color="var(--rojo)"; p.textContent = a.error; d.appendChild(p); }
+  return d;
+}
+function actualizarProgreso(id){
+  const d = document.getElementById("it-"+id); if (!d) return;
+  const e = enCurso[id]; const b = d.querySelector(".barra"); const et = d.querySelector(".etq");
+  if (e){ b.classList.remove("oculto"); b.firstElementChild.style.width = e.pct+"%"; if (et){ et.className="etq trabajando"; et.textContent = e.msg; } }
+}
+$("#filtroTipo").onchange = pintar; $("#filtroEstado").onchange = pintar;
+
+// ---------- Cargar archivos locales ----------
+$("#btnArchivos").onclick = () => $("#archivos").click();
+$("#archivos").onchange = async e => {
+  let n = 0;
+  for (const f of e.target.files){
+    const info = leerNombre(f.name);
+    const id = "l_"+f.name+"_"+f.size;
+    const ya = await pedir(db.transaction("audios").objectStore("audios").get(id));
+    if (ya) continue;
+    await guardar({id, nombre:f.name, ...info, mime:f.type||"audio/webm", blob:f, origen:"local", estado:"pendiente", texto:"", creado:new Date().toISOString()});
+    n++;
+  }
+  e.target.value = ""; pintar();
+  if (n) aviso("Se cargaron "+n+" audio(s). Revisa tipo, finca y fecha antes de transcribir.", "ok", 6000);
+};
+
+// ---------- Google Drive (receptor Apps Script) ----------
+function ajustes(){ return {url:(localStorage.getItem("tc_url")||"").trim(), clave:localStorage.getItem("tc_clave")||"", mover: localStorage.getItem("tc_mover")!=="no"}; }
+$("#urlScript").value = ajustes().url; $("#claveScript").value = ajustes().clave; $("#moverAlTerminar").checked = ajustes().mover;
+$("#btnGuardar").onclick = () => { localStorage.setItem("tc_url",$("#urlScript").value.trim()); localStorage.setItem("tc_clave",$("#claveScript").value); localStorage.setItem("tc_mover",$("#moverAlTerminar").checked?"si":"no"); $("#estadoAjustes").textContent="Guardado."; };
+$("#moverAlTerminar").onchange = () => $("#btnGuardar").click();
+async function llamarGet(params){
+  const {url, clave} = ajustes(); if (!url) throw new Error("Falta la dirección del receptor en Ajustes");
+  const q = new URLSearchParams({...params, clave}); const r = await fetch(url+"?"+q.toString()); const j = await r.json();
+  if (!j.ok) throw new Error(j.error||"El receptor respondió con error"); return j;
+}
+async function llamarPost(cuerpo){
+  const {url, clave} = ajustes(); if (!url) throw new Error("Falta la dirección del receptor en Ajustes");
+  const r = await fetch(url, {method:"POST", body: JSON.stringify({...cuerpo, clave})}); const j = await r.json();
+  if (!j.ok) throw new Error(j.error||"El receptor respondió con error"); return j;
+}
+$("#btnProbar").onclick = async () => { $("#btnGuardar").click(); $("#estadoAjustes").textContent = "Probando…";
+  try { await llamarGet({accion:"ping"}); $("#estadoAjustes").textContent = "✅ Conexión correcta."; } catch(e){ $("#estadoAjustes").textContent = "❌ "+e.message; } };
+$("#btnDrive").onclick = async () => {
+  if (!ajustes().url){ aviso("Primero pega la dirección y la clave del receptor en <b>Ajustes y ayuda</b>."); document.querySelector('nav button[data-pest="ajustes"]').click(); return; }
+  const b = $("#btnDrive"); b.disabled = true; $("#estadoDrive").textContent = "Buscando en Drive…";
+  try{
+    const {archivos} = await llamarGet({accion:"lista"});
+    const locales = await todos(); const yaIds = new Set(locales.map(a=>a.idDrive).filter(Boolean));
+    const nuevos = archivos.filter(f => !yaIds.has(f.id));
+    if (!nuevos.length){ $("#estadoDrive").textContent = archivos.length ? "Los pendientes de Drive ya están en la lista." : "No hay audios pendientes en Drive."; return; }
+    let i = 0;
+    for (const f of nuevos){
+      i++; $("#estadoDrive").textContent = "Descargando "+i+" de "+nuevos.length+": "+f.nombre;
+      const j = await llamarGet({accion:"archivo", id:f.id});
+      const info = leerNombre(f.nombre); let extra = {}; try { extra = JSON.parse(f.info||"{}"); } catch(e){}
+      await guardar({id:"d_"+f.id, idDrive:f.id, nombre:f.nombre, tipo: f.tipo || info.tipo, finca: extra.finca || info.finca, fecha: extra.fecha || info.fecha, hora: info.hora, nota: extra.nota||info.nota||"", duracion: extra.duracion||0, mime:j.mime, blob: base64ABlob(j.datos, j.mime), origen:"drive", estado:"pendiente", texto:"", creado:new Date().toISOString()});
+      pintar();
+    }
+    $("#estadoDrive").textContent = "✅ Se trajeron "+nuevos.length+" audio(s) de Drive.";
+  }catch(e){ $("#estadoDrive").textContent = ""; aviso("No se pudo traer de Drive: "+esc(e.message), "error"); }
+  finally{ b.disabled = false; pintar(); }
+};
+
+// ---------- Whisper en un trabajador (no congela la página) ----------
+let worker = null, esperas = {}, contador = 0, modeloListo = "", bytesArchivos = {};
+function crearWorker(){
+  const codigo = $("#codigoWorker").textContent;
+  const w = new Worker(URL.createObjectURL(new Blob([codigo], {type:"text/javascript"})), {type:"module"});
+  w.onmessage = ev => {
+    const m = ev.data;
+    if (m.t === "cache"){ $("#estadoCache").textContent = m.ok ? "✅ El modelo queda guardado en este navegador después de la primera descarga." : "⚠️ Abriste el archivo directo desde el computador: así el navegador no guarda el modelo y lo vuelve a descargar cada vez. Abre la versión publicada (https) para que quede guardado."; return; }
+    if (m.t === "progreso"){ const p = m.p||{}; if (p.status==="progress" && p.file){ bytesArchivos[p.file] = {l:p.loaded||0, t:p.total||0}; let l=0,t=0; Object.values(bytesArchivos).forEach(x=>{l+=x.l;t+=x.t;}); $("#barraModelo").classList.remove("oculto"); $("#barraModelo div").style.width = (t? l/t*100 : 0)+"%"; $("#estadoModelo").textContent = "Descargando modelo… "+(l/1048576).toFixed(0)+" de "+(t/1048576).toFixed(0)+" MB"; } return; }
+    if (m.t === "arrancado") return;
+    const e = esperas[m.n]; if (!e) return; delete esperas[m.n];
+    if (m.t === "error") e.rej(new Error(m.error)); else e.res(m);
+  };
+  w.onerror = ev => { const msg = ev.message || "No se pudo iniciar el transcriptor"; Object.values(esperas).forEach(e => e.rej(new Error(msg))); esperas = {}; try{ w.terminate(); }catch(x){} worker = null; modeloListo = ""; };
+  return w;
+}
+function pedirWorker(msg, transfer){ return new Promise((res, rej) => { const n = ++contador; esperas[n] = {res, rej}; worker.postMessage({...msg, n}, transfer||[]); }); }
+async function asegurarModelo(){
+  const modelo = localStorage.getItem("tc_modelo") || MODELO_DEF;
+  const disp = localStorage.getItem("tc_disp") || "auto";
+  if (worker && modeloListo === modelo+"|"+disp) return;
+  if (!worker) worker = crearWorker();
+  bytesArchivos = {};
+  $("#estadoModelo").textContent = "Cargando modelo…";
+  const t0 = Date.now();
+  try{
+    const r = await pedirWorker({t:"cargar", modelo, disp});
+    modeloListo = modelo+"|"+disp;
+    $("#barraModelo").classList.add("oculto");
+    $("#estadoModelo").textContent = "Modelo listo ("+(r.device==="webgpu"?"tarjeta gráfica":r.device==="wasm"?"procesador":r.device)+")";
+    $("#infoModelo").textContent = "Cargó en "+Math.round((Date.now()-t0)/1000)+" s · "+$("#modelo").selectedOptions[0].textContent;
+  }catch(e){
+    $("#barraModelo").classList.add("oculto");
+    $("#estadoModelo").textContent = "No cargó el modelo";
+    throw new Error("No se pudo cargar el modelo de transcripción ("+e.message+"). Si estás en la red de la empresa, puede estar bloqueando huggingface.co o cdn.jsdelivr.net: mira «Si no carga el modelo» en Ajustes y ayuda.");
+  }
+}
+$("#modelo").value = localStorage.getItem("tc_modelo") || MODELO_DEF;
+$("#dispositivo").value = localStorage.getItem("tc_disp") || "auto";
+$("#modelo").onchange = () => localStorage.setItem("tc_modelo", $("#modelo").value);
+$("#dispositivo").onchange = () => localStorage.setItem("tc_disp", $("#dispositivo").value);
+
+// ---------- Audio: decodificar a 16 kHz mono y partir en silencios ----------
+async function decodificar(blob){
+  const buf = await blob.arrayBuffer();
+  const ctx = new OfflineAudioContext(1, 16000, 16000);
+  const ab = await ctx.decodeAudioData(buf);
+  if (ab.numberOfChannels === 1) return ab.getChannelData(0);
+  const n = ab.length, out = new Float32Array(n);
+  for (let c=0;c<ab.numberOfChannels;c++){ const d = ab.getChannelData(c); for (let i=0;i<n;i++) out[i] += d[i]/ab.numberOfChannels; }
+  return out;
+}
+function segmentar(audio){
+  const SR = 16000, F = 1600; // marcos de 0,1 s
+  const nF = Math.ceil(audio.length/F), rms = new Float32Array(nF);
+  for (let f=0; f<nF; f++){ let s=0; const a=f*F, b=Math.min(audio.length, a+F); for (let i=a;i<b;i++) s += audio[i]*audio[i]; rms[f] = Math.sqrt(s/Math.max(1,b-a)); }
+  const orden = Array.from(rms).sort((x,y)=>x-y); const p95 = orden[Math.floor(orden.length*0.95)] || 0;
+  const umbralSilencio = Math.max(0.002, p95*0.08);
+  const segs = []; let ini = 0;
+  while (ini < nF){
+    let fin;
+    if (nF - ini <= 300) fin = nF;
+    else {
+      let mejor = ini+300, menor = Infinity;
+      for (let f = ini+200; f <= ini+297; f++){ const v = (rms[f-1]+rms[f]+rms[f+1])/3; if (v < menor){ menor = v; mejor = f; } }
+      fin = mejor;
+    }
+    let max = 0; for (let f=ini; f<fin; f++) if (rms[f] > max) max = rms[f];
+    segs.push({inicio: ini*F/SR, desde: ini*F, hasta: Math.min(audio.length, fin*F), silencio: max < umbralSilencio});
+    ini = fin;
+  }
+  return segs;
+}
+const ALUCINACIONES = [/subt[ií]tulos (realizados )?por la comunidad de amara\.org/gi, /subt[ií]tulos? (hechos|creados) por.*$/gi, /¡?gracias por ver( el v[ií]deo)?!?/gi, /suscr[ií]bete( al canal)?/gi, /^\s*\[?m[uú]sica\]?\s*$/gi, /^\s*\.+\s*$/g];
+function limpiarTexto(t){
+  let s = t; ALUCINACIONES.forEach(r => s = s.replace(r, ""));
+  s = s.replace(/\b(.{6,60}?)(?:\s*\1){3,}/gi, "$1"); // frases repetidas en bucle
+  return s.replace(/\s+/g, " ").trim();
+}
+
+// ---------- Cola de transcripción ----------
+let cola = [], trabajando = false, parar = false;
+async function encolar(ids, forzar){
+  for (const id of ids) if (!cola.includes(id)) cola.push(id);
+  if (forzar) ids.forEach(id => enCurso[id] = {pct:0, msg:"En cola"});
+  pintar();
+  if (!trabajando) procesarCola();
+}
+$("#btnTranscribirTodo").onclick = async () => {
+  const pend = (await todos()).filter(a => a.estado !== "listo").sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora)).map(a=>a.id);
+  if (!pend.length){ aviso("No hay audios sin transcribir en la lista.", "", 5000); return; }
+  pend.forEach(id => enCurso[id] = {pct:0, msg:"En cola"});
+  encolar(pend);
+};
+$("#btnParar").onclick = () => { parar = true; $("#btnParar").textContent = "Se detendrá al terminar este audio…"; };
+async function procesarCola(){
+  trabajando = true; parar = false; $("#btnParar").classList.remove("oculto"); $("#btnParar").textContent = "⏹ Parar después del audio actual"; $("#btnTranscribirTodo").disabled = true;
+  try{
+    await asegurarModelo();
+    while (cola.length && !parar){
+      const id = cola.shift();
+      const a = await pedir(db.transaction("audios").objectStore("audios").get(id));
+      if (!a){ delete enCurso[id]; continue; }
+      await transcribir(a);
+    }
+  }catch(e){ aviso(esc(e.message), "error"); }
+  finally{
+    cola.forEach(id => delete enCurso[id]); cola = [];
+    trabajando = false; $("#btnParar").classList.add("oculto"); $("#btnTranscribirTodo").disabled = false; pintar();
+  }
+}
+async function transcribir(a){
+  const estado = (pct, msg) => { enCurso[a.id] = {pct, msg}; actualizarProgreso(a.id); };
+  try{
+    estado(1, "Preparando audio…");
+    const audio = await decodificar(a.blob);
+    a.duracion = audio.length/16000;
+    const segs = segmentar(audio);
+    const lineas = []; const t0 = Date.now(); let hechos = 0;
+    for (const s of segs){
+      if (!s.silencio){
+        const trozo = audio.slice(s.desde, s.hasta);
+        const r = await pedirWorker({t:"segmento", audio: trozo}, [trozo.buffer]);
+        const txt = limpiarTexto(r.texto);
+        if (txt) lineas.push("["+mmss(s.inicio)+"] "+txt);
+      }
+      hechos++;
+      const transc = (Date.now()-t0)/1000, falta = transc/hechos*(segs.length-hechos);
+      estado(Math.round(hechos/segs.length*100), "Transcribiendo "+Math.round(hechos/segs.length*100)+"% · faltan ≈ "+mmss(falta));
+    }
+    a.texto = lineas.join("\n") || "(No se detectó voz en este audio)";
+    a.estado = "listo"; a.error = ""; a.transcritoEn = new Date().toISOString();
+    a.segundosProceso = Math.round((Date.now()-t0)/1000);
+    await guardar(a);
+    if (a.origen === "drive" && a.idDrive && ajustes().mover){
+      estado(100, "Guardando en Drive…");
+      try { await llamarPost({accion:"terminar", id:a.idDrive, tipo:a.tipo, texto: bloqueTexto(a)}); a.movido = true; await guardar(a); }
+      catch(e){ a.error = "Se transcribió, pero no se pudo mover en Drive: "+e.message+". Queda en Pendientes; puedes moverlo a mano a Transcritos."; await guardar(a); }
+    }
+  }catch(e){
+    a.estado = "error"; a.error = "No se pudo transcribir: "+e.message; await guardar(a);
+  }finally{ delete enCurso[a.id]; pintar(); }
+}
+
+// ---------- Texto para las actas ----------
+function bloqueTexto(a){
+  return "--- "+(a.tipo||"")+" · "+(a.finca||"Sin finca")+" · "+(a.fecha||"Sin fecha")+(a.hora? " "+a.hora : "")+(a.nota? " · "+a.nota : "")+" · "+mmss(a.duracion)+" min · "+a.nombre+" ---\n"+(a.texto||"");
+}
+async function textoCompleto(){
+  const ft = $("#filtroTipo").value;
+  const listos = (await todos()).filter(a => a.estado==="listo" && a.texto && (!ft || a.tipo===ft)).sort((a,b)=>((a.tipo||"")+(a.finca||"")+(a.fecha||"")+(a.hora||"")).localeCompare((b.tipo||"")+(b.finca||"")+(b.fecha||"")+(b.hora||"")));
+  if (!listos.length) return "";
+  let out = "TRANSCRIPCIONES PARA ACTAS "+(ft||"MIRFE / MIPE")+"\nGenerado: "+new Date().toLocaleString("es-CO")+"\nTranscripción automática: revisar nombres, cifras y productos.\n";
+  let grupo = "";
+  listos.forEach(a => { const g = (a.tipo||"")+" · "+(a.finca||"Sin finca")+" · "+(a.fecha||"Sin fecha"); if (g!==grupo){ grupo=g; out += "\n==== "+g+" ====\n"; } out += "\n"+bloqueTexto(a)+"\n"; });
+  return out;
+}
+async function copiar(t, boton){
+  try { await navigator.clipboard.writeText(t); }
+  catch(e){ const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  if (boton){ const o = boton.textContent; boton.textContent = "✅ Copiado"; setTimeout(()=>boton.textContent=o, 1800); }
+}
+$("#btnCopiarTodo").onclick = async () => { const t = await textoCompleto(); if (!t){ aviso("Todavía no hay textos transcritos.", "", 4000); return; } copiar(t, $("#btnCopiarTodo")); };
+$("#btnExportar").onclick = async () => { const t = await textoCompleto(); if (!t){ aviso("Todavía no hay textos transcritos.", "", 4000); return; }
+  descargarBlob(new Blob(["\ufeff"+t], {type:"text/plain;charset=utf-8"}), "Transcripciones_"+($("#filtroTipo").value||"MIRFE-MIPE")+"_"+fechaLocal(new Date())+".txt"); };
+$("#btnLimpiar").onclick = async () => {
+  const listos = (await todos()).filter(a=>a.estado==="listo");
+  if (!listos.length) return;
+  if (!confirm("¿Quitar de la lista los "+listos.length+" audios ya transcritos? Antes copia o exporta los textos si los necesitas. En Drive no se borra nada.")) return;
+  for (const a of listos) await quitar(a.id); pintar();
+};
+
+// ---------- Grabación del comité ----------
+let rec = null, fPantalla = null, fMic = null, ctxG = null, gT = null, gM = null, recIni = 0, recAcum = 0, recReloj = null, animG = null, sesionG = null;
+async function listarMicros(){
+  try{ const ds = await navigator.mediaDevices.enumerateDevices(); const sel = $("#gMic"); const v = sel.value;
+    [...sel.options].slice(2).forEach(o=>o.remove());
+    ds.filter(d=>d.kind==="audioinput" && d.deviceId && d.deviceId!=="default").forEach((d,i)=> sel.add(new Option(d.label || "Micrófono "+(i+1), d.deviceId)));
+    sel.value = v; }catch(e){}
+}
+$("#volTeams").oninput = e => { $("#vT").textContent = e.target.value; if (gT) gT.gain.value = e.target.value/100; };
+$("#volMic").oninput = e => { $("#vM").textContent = e.target.value; if (gM) gM.gain.value = e.target.value/100; };
+function medir(analizador, el){ const d = new Uint8Array(analizador.fftSize); return () => { analizador.getByteTimeDomainData(d); let m=0; for (const v of d) m = Math.max(m, Math.abs(v-128)); el.style.width = Math.min(100, m/128*160)+"%"; }; }
+async function iniciarGrabacion(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ aviso("Este navegador no permite grabar el audio de otras ventanas. Usa Chrome o Edge actualizados en el computador.", "error"); return; }
+  try{
+    fPantalla = await navigator.mediaDevices.getDisplayMedia({video:true, audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}, systemAudio:"include", selfBrowserSurface:"exclude", surfaceSwitching:"include"});
+  }catch(e){ if (e.name!=="NotAllowedError") aviso("No se pudo iniciar: "+esc(e.message), "error"); return; }
+  if (!fPantalla.getAudioTracks().length){
+    fPantalla.getTracks().forEach(t=>t.stop()); fPantalla = null;
+    aviso("No llegó audio de Teams. Vuelve a intentar y activa <b>Compartir audio de la pestaña</b> (Teams en Chrome) o <b>Compartir también el audio del sistema</b> (pantalla completa).", "error"); return;
+  }
+  const micSel = $("#gMic").value;
+  if (micSel !== "no"){
+    try{ fMic = await navigator.mediaDevices.getUserMedia({audio: micSel ? {deviceId:{exact:micSel}, echoCancellation:true, noiseSuppression:true} : {echoCancellation:true, noiseSuppression:true}}); }
+    catch(e){ aviso("No se pudo abrir tu micrófono ("+esc(e.name)+"). Se grabará solo el audio de Teams.", "error"); fMic = null; }
+  }
+  ctxG = new AudioContext(); const dest = ctxG.createMediaStreamDestination();
+  const anT = ctxG.createAnalyser(); anT.fftSize = 512; gT = ctxG.createGain(); gT.gain.value = $("#volTeams").value/100;
+  ctxG.createMediaStreamSource(new MediaStream(fPantalla.getAudioTracks())).connect(gT); gT.connect(dest); gT.connect(anT);
+  const pasos = [medir(anT, $("#nivelTeams"))];
+  if (fMic){ const anM = ctxG.createAnalyser(); anM.fftSize = 512; gM = ctxG.createGain(); gM.gain.value = $("#volMic").value/100; ctxG.createMediaStreamSource(fMic).connect(gM); gM.connect(dest); gM.connect(anM); pasos.push(medir(anM, $("#nivelMic"))); }
+  const bucle = () => { pasos.forEach(p=>p()); animG = requestAnimationFrame(bucle); }; bucle();
+  fPantalla.getVideoTracks().forEach(t => { t.onended = () => { if (rec && rec.state!=="inactive") detenerGrabacion(); }; });
+  fPantalla.getAudioTracks().forEach(t => { t.onended = () => { if (rec && rec.state!=="inactive") detenerGrabacion(); }; });
+  const mime = ["audio/webm;codecs=opus","audio/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  rec = new MediaRecorder(dest.stream, mime ? {mimeType:mime, audioBitsPerSecond:48000} : {});
+  const ahora = new Date();
+  sesionG = {sesion:"c"+ahora.getTime(), tipo:$("#gTipo").value, finca:$("#gFinca").value.trim() || "Comite", fecha:fechaLocal(ahora), hora:pad(ahora.getHours())+":"+pad(ahora.getMinutes()), mime:(rec.mimeType||"audio/webm").split(";")[0]};
+  { const t = db.transaction("sesiones","readwrite"); t.objectStore("sesiones").put(sesionG); await hecho(t); }
+  const ses = sesionG.sesion;
+  rec.ondataavailable = ev => { if (ev.data && ev.data.size){ const t = db.transaction("trozos","readwrite"); t.objectStore("trozos").add({sesion:ses, t:Date.now(), blob:ev.data}); } };
+  const meta = sesionG;
+  rec.onstop = () => setTimeout(() => cerrarSesion(meta, recAcum, true), 400);
+  rec.start(10000);
+  recIni = Date.now(); recAcum = 0; recReloj = setInterval(()=> $("#reloj").textContent = mmss(segG()), 500);
+  $("#btnGrabar").textContent = "⏹ Detener y guardar"; $("#btnGrabar").classList.add("rojo"); $("#btnPausaG").classList.remove("oculto"); $("#btnPausaG").textContent = "Pausar";
+  ["#gTipo","#gFinca","#gMic"].forEach(s=>$(s).disabled = true);
+}
+function segG(){ return recAcum + (rec && rec.state==="recording" ? (Date.now()-recIni)/1000 : 0); }
+function detenerGrabacion(){
+  if (!rec) return;
+  recAcum = segG();
+  if (rec.state !== "inactive") rec.stop();
+  clearInterval(recReloj); cancelAnimationFrame(animG);
+  [fPantalla, fMic].forEach(f => f && f.getTracks().forEach(t=>t.stop())); fPantalla = fMic = null;
+  if (ctxG) ctxG.close().catch(()=>{}); ctxG = gT = gM = null;
+  $("#nivelTeams").style.width = $("#nivelMic").style.width = "0";
+  $("#btnGrabar").textContent = "⏺ Iniciar grabación"; $("#btnGrabar").classList.remove("rojo"); $("#btnPausaG").classList.add("oculto");
+  ["#gTipo","#gFinca","#gMic"].forEach(s=>$(s).disabled = false);
+}
+async function cerrarSesion(meta, dur, descargar){
+  const tr = (await pedir(db.transaction("trozos").objectStore("trozos").index("sesion").getAll(meta.sesion))).sort((a,b)=>a.t-b.t);
+  const t = db.transaction(["trozos","sesiones"],"readwrite");
+  const keys = await pedir(t.objectStore("trozos").index("sesion").getAllKeys(meta.sesion));
+  if (tr.length){
+    const blob = new Blob(tr.map(x=>x.blob), {type:meta.mime||"audio/webm"});
+    const nombre = meta.tipo+"_"+sinTildes(meta.finca)+"_"+meta.fecha+"_"+meta.hora.replace(":","-")+(descargar?"":"_recuperado")+".webm";
+    const a = {id:meta.sesion, nombre, tipo:meta.tipo, finca:meta.finca, fecha:meta.fecha, hora:meta.hora, mime:blob.type, blob, duracion:dur||0, origen:"comite", estado:"pendiente", texto:"", creado:new Date().toISOString()};
+    keys.forEach(k => t.objectStore("trozos").delete(k)); t.objectStore("sesiones").delete(meta.sesion); await hecho(t);
+    await guardar(a);
+    if (descargar) descargarBlob(blob, nombre);
+    aviso((descargar? "✅ Grabación guardada y descargada: " : "Se recuperó una grabación de comité que quedó interrumpida: ")+"<b>"+esc(nombre)+"</b>. Está en la lista de audios para transcribir.", "ok");
+  } else { keys.forEach(k => t.objectStore("trozos").delete(k)); t.objectStore("sesiones").delete(meta.sesion); await hecho(t); }
+  rec = null; $("#reloj").textContent = "00:00"; pintar();
+}
+$("#btnGrabar").onclick = () => { if (rec && rec.state !== "inactive") detenerGrabacion(); else iniciarGrabacion(); };
+$("#btnPausaG").onclick = () => { if (!rec) return; if (rec.state==="recording"){ recAcum = segG(); rec.pause(); $("#btnPausaG").textContent="Continuar"; } else if (rec.state==="paused"){ recIni = Date.now(); rec.resume(); $("#btnPausaG").textContent="Pausar"; } };
+window.addEventListener("beforeunload", e => { if ((rec && rec.state!=="inactive") || trabajando){ e.preventDefault(); e.returnValue = ""; } });
+
+// ---------- Inicio ----------
+(async function(){
+  try { db = await abrirDB(); } catch(e){ aviso("No se pudo abrir el almacenamiento del navegador ("+esc(e && e.message)+").", "error"); return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  const ses = await pedir(db.transaction("sesiones").objectStore("sesiones").getAll());
+  for (const s of ses) await cerrarSesion(s, 0, false);
+  pintar();
+  let cacheOk = false; try { if (window.caches){ await caches.open("prueba"); cacheOk = true; } } catch(e){}
+  if (!cacheOk) $("#estadoCache").textContent = "⚠️ Abriste el archivo directo desde el computador: así el navegador no guarda el modelo y lo vuelve a descargar cada vez. Abre la versión publicada (https) para que quede guardado.";
+  else $("#estadoCache").textContent = "✅ El modelo queda guardado en este navegador después de la primera descarga.";
+  if (MOVIL || !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
+    $("#btnGrabar").disabled = true;
+    const av = document.createElement("div"); av.className = "aviso";
+    av.innerHTML = "<div>Grabar el comité de Teams solo funciona en el computador, con Chrome o Edge. En el celular puedes traer los audios de Drive y transcribirlos (con el tamaño «Muy rápido», que es el que viene por defecto aquí).</div>";
+    $("#p-grabar").prepend(av);
+  }
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>

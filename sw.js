@@ -1,8 +1,8 @@
 /* Visitas de campo: funcionamiento sin internet.
    La app se trae de la red cada vez que hay conexión (así llegan solas las actualizaciones)
    y, sin señal, se abre la última copia guardada en el equipo. */
-const CACHE = 'visitas-campo-v21';
-const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'visitas-campo-v22';
+const ARCHIVOS = ['./', './index.html', './transcriptor.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
@@ -23,11 +23,13 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+    // Cada página se guarda con su propio nombre (la app en index.html, el transcriptor en transcriptor.html)
+    const clave = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') ? './index.html' : './' + url.pathname.split('/').pop();
     // Primero la red (versión más reciente); si no hay señal, la copia guardada
     e.respondWith(
       fetch(req, { cache: 'no-store' })
-        .then(r => { const copia = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copia)); return r; })
-        .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
+        .then(r => { const copia = r.clone(); caches.open(CACHE).then(c => c.put(clave, copia)); return r; })
+        .catch(() => caches.match(clave).then(r => r || caches.match('./index.html')).then(r => r || caches.match('./')))
     );
     return;
   }
