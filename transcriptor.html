@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1f5f3f">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest-transcriptor.webmanifest">
+<link rel="icon" href="icon-transcriptor-192.png">
+<link rel="apple-touch-icon" href="icon-transcriptor-192.png">
 <title>Transcriptor y grabador de comités · MIRFE / MIPE</title>
 <style>
   :root{--verde:#1f5f3f;--verde2:#2e7d55;--rojo:#c0392b;--gris:#6b7280;--fondo:#f4f6f5;--borde:#d9dfdc;--tarjeta:#fff;--ambar:#b7791f}
@@ -30,6 +33,9 @@
   button.rojo{background:var(--rojo)}
   button:disabled{opacity:.5;cursor:default}
   .oculto{display:none!important}
+  .chips{gap:8px}.chips button{border-radius:16px}
+  .parte{display:flex;gap:10px;align-items:center;border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-top:6px;background:#fafcfa}.parte .etq{margin-left:auto}
+  .reu{font-size:13px;color:#374151;margin-top:4px}
   .aviso{font-size:14px;padding:10px 12px;border-radius:8px;background:#fff7e0;border:1px solid #f1d98a;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
   .aviso.error{background:#fdecea;border-color:#f5b7b1}
   .aviso.ok{background:#e7f6ed;border-color:#a9dcbc}
@@ -58,12 +64,12 @@
 </head>
 <body>
 <header>
-  <h1>🗒️ Transcriptor y grabador de comités</h1>
+  <h1>🗒️ Transcriptor y grabador de reuniones</h1>
   <a href="./">Visitas de campo</a>
 </header>
 <nav>
   <button data-pest="audios" class="activo">Audios y transcripción</button>
-  <button data-pest="grabar">Grabar comité</button>
+  <button data-pest="grabar">Grabar reunión</button>
   <button data-pest="ajustes">Ajustes y ayuda</button>
 </nav>
 <main>
@@ -75,12 +81,14 @@
       <h2>1. Traer los audios</h2>
       <div class="fila">
         <button id="btnDrive">⬇️ Traer pendientes de Drive</button>
-        <button class="sec" id="btnArchivos">📁 Cargar audios del computador</button>
+        <button class="sec" id="btnArchivos">📁 Cargar audio de la grabadora</button>
         <input type="file" id="archivos" accept="audio/*,video/*,.webm,.weba,.m4a,.ogg,.opus,.mp3,.wav,.mp4" multiple class="oculto">
         <span class="mini" id="estadoDrive"></span>
       </div>
-      <p class="mini" style="margin:8px 0 0">Del celular llegan con nombre <code>MIRFE_Vista_2026-12-28_10-15.webm</code>: de ahí salen tipo, finca, fecha y hora. Si un audio no trae ese nombre, completa los datos a mano en su fila.</p>
+      <p class="mini" style="margin:8px 0 0">Los audios de la app de visitas llegan con nombre <code>MIRFE_Vista_2026-12-28_10-15.webm</code>: de ahí salen tipo, finca, fecha y hora. Para un audio de la grabadora del celular (Samsung), pásalo al computador por Drive o por cable, cárgalo aquí y llena los datos de la reunión: queda con el mismo tipo de nombre y en la misma carpeta de Drive.</p>
     </div>
+
+    <div class="tarjeta oculto" id="formAudio" style="border:2px solid var(--verde2)"></div>
 
     <div class="tarjeta">
       <h2>2. Transcribir</h2>
@@ -112,10 +120,12 @@
   <!-- ===================== GRABAR ===================== -->
   <section id="p-grabar" class="oculto">
     <div class="tarjeta">
-      <h2>Grabar el comité de Teams (solo audio)</h2>
+      <h2>1. Datos de la reunión</h2>
+      <div id="gDatos"></div>
+    </div>
+    <div class="tarjeta">
+      <h2>2. Grabar Teams (pestaña de Teams + tu micrófono)</h2>
       <div class="rejilla">
-        <div><label>Tipo</label><select id="gTipo"><option>MIRFE</option><option>MIPE</option></select></div>
-        <div><label>Finca o grupo</label><input id="gFinca" list="listaFincas" placeholder="Ej.: Vista, Todas las fincas"></div>
         <div><label>Micrófono</label><select id="gMic"><option value="">Micrófono predeterminado</option><option value="no">No grabar mi micrófono</option></select></div>
       </div>
       <div class="fila" style="margin-top:14px">
@@ -129,7 +139,8 @@
         <div><label>Volumen de Teams: <span id="vT">100</span>%</label><input type="range" id="volTeams" min="0" max="200" value="100"></div>
         <div><label>Volumen de tu micrófono: <span id="vM">100</span>%</label><input type="range" id="volMic" min="0" max="200" value="100"></div>
       </div>
-      <p class="mini">El audio se guarda cada 10 segundos en el navegador. Si se cierra Chrome o se apaga el equipo, al volver a abrir esta página se recupera lo grabado. Al terminar se descarga el archivo y queda en la lista de audios para transcribir.</p>
+      <div id="partesG"></div>
+      <p class="mini">Cada 10 minutos se cierra un trozo y se sube solo a Drive, sin cortar la grabación. Una hora pesa unos 15 a 30 MB. Sin internet, los trozos esperan en este computador y se suben al volver la señal. Si se cierra Chrome o se apaga el equipo, al volver a abrir esta página se recupera lo grabado.</p>
     </div>
     <div class="tarjeta">
       <details open>
@@ -293,7 +304,10 @@ function fincaBonita(slug){ const s = sinTildes(slug).toLowerCase(); const f = F
 function leerNombre(nombre){
   const m = /^(MIRFE|MIPE)_(.+?)_(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})/i.exec(nombre);
   const nota = /_lista(\.|_|$)/i.test(nombre) ? "Anotado durante la lista de chequeo" : "";
-  if (m) return {tipo:m[1].toUpperCase(), finca:fincaBonita(m[2]), fecha:m[3], hora:m[4]+":"+m[5], nota};
+  if (m){ const r = {tipo:m[1].toUpperCase(), finca:fincaBonita(m[2]), fecha:m[3], hora:m[4]+":"+m[5], nota, completo:true};
+    const c = /_(Comite|Reunion)(?:_p(\d{2,}))?(?:_recuperado)?\.[A-Za-z0-9]+$/.exec(nombre);
+    if (c){ r.reunion = {clase:c[1], etiqueta: c[1]==="Comite" ? "Comité "+r.tipo : "Otra reunión"}; r.parte = c[2] ? +c[2] : 1; }
+    return r; }
   const f = /(\d{4}-\d{2}-\d{2})/.exec(nombre);
   return {tipo:/mipe/i.test(nombre)?"MIPE":"MIRFE", finca:"", fecha:f? f[1] : "", hora:""};
 }
@@ -331,13 +345,14 @@ function fila(a){
     '<div><label>Fecha</label><input data-c="fecha" type="date" value="'+esc(a.fecha)+'"></div>'+
     '<div><label>Hora</label><input data-c="hora" value="'+esc(a.hora)+'" placeholder="10:15"></div>'+
     '<div class="fila" style="justify-content:flex-end">'+etiqueta(a)+'</div></div>'+
+    (a.reunion ? '<div class="reu"><b>'+esc(a.reunion.etiqueta||"Reunión")+'</b>'+(a.reunion.tema?' · '+esc(a.reunion.tema):'')+(a.parte>1||a.ultima===false?' · parte '+(a.parte||1):'')+(a.idDrive&&a.origen!=="drive"?' · subido a Drive':a.subida==="falta"?' · se sube a Drive al volver la señal':a.subida==="grande"?' · muy pesado para subir a Drive (queda aquí)':'')+'</div>' : '')+
     '<div class="nombre">'+esc(a.nombre)+' · '+(a.duracion? mmss(a.duracion)+" · " : "")+(a.blob? (a.blob.size/1048576).toFixed(1)+" MB" : "")+(a.origen==="drive"?" · de Drive":a.origen==="comite"?" · grabado aquí":" · del computador")+'</div>'+
     '<div class="barra'+(enCurso[a.id]?"":" oculto")+'" style="margin-top:8px"><div style="width:'+(enCurso[a.id]? enCurso[a.id].pct : 0)+'%"></div></div>';
   d.querySelectorAll("[data-c]").forEach(inp => inp.onchange = async () => { a[inp.dataset.c] = inp.value; await guardar(a); });
   if (a.blob){ const au = document.createElement("audio"); au.controls = true; au.preload="none"; const u = URL.createObjectURL(a.blob); urls.push(u); au.src = u; d.appendChild(au); }
   const acc = document.createElement("div"); acc.className="fila"; acc.style.marginTop="8px";
   const bT = document.createElement("button"); bT.textContent = a.estado==="listo" ? "Transcribir de nuevo" : "Transcribir"; bT.className = a.estado==="listo"?"sec":""; bT.onclick = () => encolar([a.id], true);
-  const bC = document.createElement("button"); bC.className="sec"; bC.textContent="📋 Copiar"; bC.disabled = !a.texto; bC.onclick = () => copiar(bloqueTexto(a), bC);
+  const bC = document.createElement("button"); bC.className="sec"; bC.textContent="📋 Copiar"; bC.disabled = !a.texto; bC.onclick = async () => copiar(a.reunion ? textoReunion(await partesDe(a)) : bloqueTexto(a), bC);
   const bD = document.createElement("button"); bD.className="sec"; bD.textContent="Descargar audio"; bD.disabled = !a.blob; bD.onclick = () => descargarBlob(a.blob, a.nombre);
   const bX = document.createElement("button"); bX.className="peligro"; bX.textContent="Quitar de la lista"; bX.onclick = async () => {
     if (!confirm("¿Quitar «"+a.nombre+"» de esta lista? "+(a.origen==="drive"?"En Drive no se borra nada.":"Si no lo has descargado, se pierde."))) return;
@@ -367,12 +382,106 @@ $("#archivos").onchange = async e => {
     const id = "l_"+f.name+"_"+f.size;
     const ya = await pedir(db.transaction("audios").objectStore("audios").get(id));
     if (ya) continue;
+    if (!info.completo){ if (!porLlenar.some(x => x.name === f.name && x.size === f.size)) porLlenar.push(f); continue; }
+    delete info.completo;
     await guardar({id, nombre:f.name, ...info, mime:f.type||"audio/webm", blob:f, origen:"local", estado:"pendiente", texto:"", creado:new Date().toISOString()});
     n++;
   }
   e.target.value = ""; pintar();
   if (n) aviso("Se cargaron "+n+" audio(s). Revisa tipo, finca y fecha antes de transcribir.", "ok", 6000);
+  if (porLlenar.length) mostrarFormAudio();
 };
+
+// ---------- Datos de la reunión ----------
+const CLASES = ["Comité MIRFE","Comité MIPE","Otra reunión"];
+let porLlenar = [];
+function formReunionHTML(p, v, conFechaHora){
+  v = v || {}; const cl = CLASES.includes(v.etiqueta) ? v.etiqueta : "Comité MIRFE";
+  return '<label>Reunión</label><div class="fila chips" data-chips="'+p+'">'+CLASES.map(c => '<button type="button" class="'+(c===cl?"":"sec")+'" data-clase="'+c+'">'+c+'</button>').join("")+'</div>'+
+    '<div class="rejilla" style="margin-top:8px">'+
+      '<div id="'+p+'CarpetaBox" class="'+(cl==="Otra reunión"?"":"oculto")+'"><label>Carpeta en Drive</label><select id="'+p+'Carpeta"><option'+(v.tipo==="MIPE"?"":" selected")+'>MIRFE</option><option'+(v.tipo==="MIPE"?" selected":"")+'>MIPE</option></select></div>'+
+      '<div><label>Finca o grupo</label><input id="'+p+'Finca" list="listaFincas" value="'+esc(v.finca||"")+'" placeholder="Ej.: Vista, Todas las fincas"></div>'+
+      (conFechaHora ? '<div><label>Fecha</label><input id="'+p+'Fecha" type="date" value="'+esc(v.fecha||"")+'"></div><div><label>Hora</label><input id="'+p+'Hora" value="'+esc(v.hora||"")+'" placeholder="08:05"></div>' : '')+
+      '<div><label>Tema</label><input id="'+p+'Tema" value="'+esc(v.tema||"")+'" placeholder="Ej.: Trips y riego semana 52"></div>'+
+    '</div>'+
+    '<label>Objetivo</label><input id="'+p+'Objetivo" value="'+esc(v.objetivo||"")+'">'+
+    '<label>Participantes</label><input id="'+p+'Part" value="'+esc(v.participantes||"")+'" placeholder="Nombres separados por coma">';
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-clase]"); if (!b || b.disabled) return;
+  const c = b.closest("[data-chips]"), p = c.dataset.chips;
+  c.querySelectorAll("button").forEach(x => x.classList.toggle("sec", x !== b));
+  const box = document.getElementById(p+"CarpetaBox"); if (box) box.classList.toggle("oculto", b.dataset.clase !== "Otra reunión");
+  c.dispatchEvent(new Event("input", {bubbles:true}));
+});
+function leerReunion(p){
+  const b = document.querySelector('[data-chips="'+p+'"] button:not(.sec)'); const etiqueta = b ? b.dataset.clase : "Comité MIRFE";
+  const otra = etiqueta === "Otra reunión"; const val = id => { const el = document.getElementById(p+id); return el ? el.value.trim() : ""; };
+  return {etiqueta, clase: otra ? "Reunion" : "Comite", tipo: otra ? (val("Carpeta")||"MIRFE") : (etiqueta==="Comité MIPE" ? "MIPE" : "MIRFE"),
+    finca: val("Finca"), tema: val("Tema"), objetivo: val("Objetivo"), participantes: val("Part"), fecha: val("Fecha"), hora: val("Hora")};
+}
+const soloReunion = r => ({etiqueta:r.etiqueta, clase:r.clase, tema:r.tema, objetivo:r.objetivo, participantes:r.participantes});
+function nombreReunion(r, fecha, hora, parte, ext){ return r.tipo+"_"+(sinTildes(r.finca)||"Sin-finca")+"_"+fecha+"_"+String(hora).replace(":","-")+"_"+r.clase+(parte>1 ? "_p"+pad(parte) : "")+"."+ext; }
+function notaReunion(a){ return JSON.stringify({reunion:a.reunion, parte:a.parte||1, ultima:!!a.ultima}); }
+function leerNota(nota){ if (typeof nota === "string" && nota.trim().startsWith("{")){ try { const j = JSON.parse(nota); if (j && j.reunion) return j; } catch(e){} } return null; }
+function grupoDe(a){ return a.reunion ? String(a.nombre||a.id).replace(/\.[^.]+$/,"").replace(/_recuperado$/,"").replace(/_p\d{2,}$/,"") : null; }
+async function partesDe(a){ const g = grupoDe(a); if (!g) return [a]; return (await todos()).filter(x => grupoDe(x) === g).sort((x,y) => (x.parte||1)-(y.parte||1)); }
+function durTxt(s){ s = Math.round(s||0); const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? h+" h "+pad(m)+" min" : m+" min"; }
+function correr(texto, off){ if (!off) return texto; return String(texto).replace(/^\[(\d+):(\d{2})(?::(\d{2}))?\]/gm, (x,a,b,c) => "["+mmss((c!==undefined ? (+a)*3600+(+b)*60+(+c) : (+a)*60+(+b)) + off)+"]"); }
+function textoReunion(partes){
+  const a = partes[0], r = a.reunion || {}, total = partes.reduce((s,x) => s+(x.duracion||0), 0);
+  const cab = ["REUNIÓN: "+(r.etiqueta==="Otra reunión" ? "Otra reunión ("+a.tipo+")" : (r.etiqueta||a.tipo)), "FINCA: "+(a.finca||"Sin finca"), "FECHA: "+(a.fecha||"")+(a.hora ? "  "+a.hora : ""), "DURACIÓN: "+durTxt(total)+(partes.length>1 ? " ("+partes.length+" trozos)" : "")];
+  if (r.tema) cab.push("TEMA: "+r.tema); if (r.objetivo) cab.push("OBJETIVO: "+r.objetivo); if (r.participantes) cab.push("PARTICIPANTES: "+r.participantes);
+  cab.push("Transcripción automática: revisar nombres, cifras y productos.");
+  let off = 0; const cuerpo = [];
+  partes.forEach(x => { if (partes.length > 1) cuerpo.push("(parte "+(x.parte||1)+")"); cuerpo.push(x.estado==="listo" ? correr(x.texto||"", off) : "(sin transcribir todavía)"); off += x.duracion||0; });
+  return cab.join("\n")+"\n"+"─".repeat(40)+"\n"+cuerpo.join("\n");
+}
+function mostrarFormAudio(){
+  const f = porLlenar[0], c = $("#formAudio");
+  if (!f){ c.classList.add("oculto"); c.innerHTML = ""; return; }
+  const d = new Date(f.lastModified || Date.now()); let prev = {}; try { prev = JSON.parse(localStorage.getItem("tc_reunion")||"{}"); } catch(e){}
+  const ext = ((/\.([A-Za-z0-9]+)$/.exec(f.name)||[])[1] || "m4a").toLowerCase();
+  c.innerHTML = '<h2>Audio cargado: '+esc(f.name)+'</h2><p class="mini" style="margin:0 0 6px">'+(f.size/1048576).toFixed(1)+' MB · guardado en el celular el '+fechaLocal(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+(porLlenar.length>1 ? ' · después siguen '+(porLlenar.length-1)+' más' : '')+'</p>'+
+    formReunionHTML("a", {...prev, fecha:fechaLocal(d), hora:pad(d.getHours())+":"+pad(d.getMinutes())}, true)+
+    '<div class="nombre" id="aNombre" style="margin-top:10px"></div>'+
+    '<div class="fila" style="margin-top:10px"><button class="grande" id="aGuardar">Guardar y transcribir</button><button class="sec" id="aSaltar">Cancelar</button></div>'+
+    '<p class="mini">La hora sale de cuando el celular guardó el archivo: corrígela si la reunión empezó antes.</p>';
+  c.classList.remove("oculto"); try { c.scrollIntoView({behavior:"smooth", block:"start"}); } catch(e){}
+  const vista = () => { const r = leerReunion("a"); $("#aNombre").textContent = "Queda con este nombre: "+nombreReunion(r, r.fecha||"AAAA-MM-DD", (r.hora||"HH:MM").padStart(5,"0"), 1, ext); };
+  c.oninput = vista; c.onchange = vista; vista();
+  $("#aSaltar").onclick = () => { porLlenar.shift(); mostrarFormAudio(); };
+  $("#aGuardar").onclick = async () => {
+    const r = leerReunion("a");
+    if (!r.finca || !/^\d{4}-\d{2}-\d{2}$/.test(r.fecha) || !/^\d{1,2}:\d{2}$/.test(r.hora)){ aviso("Llena la finca, la fecha y la hora (por ejemplo 08:05).", "error", 6000); return; }
+    const hora = r.hora.padStart(5,"0"); localStorage.setItem("tc_reunion", JSON.stringify({...soloReunion(r), tipo:r.tipo, finca:r.finca}));
+    const a = {id:"l_"+f.name+"_"+f.size, nombre:nombreReunion(r, r.fecha, hora, 1, ext), nombreOriginal:f.name, tipo:r.tipo, finca:r.finca, fecha:r.fecha, hora, mime:f.type||"audio/mp4", blob:f, origen:"local", estado:"pendiente", texto:"", creado:new Date().toISOString(), reunion:soloReunion(r), parte:1, ultima:true};
+    await guardar(a); porLlenar.shift(); mostrarFormAudio(); pintar();
+    if (ajustes().url) subirAudio(a).then(() => pintar());
+    encolar([a.id], true);
+  };
+}
+// ---------- Subir a Drive los audios de reuniones (grabados aquí o de la grabadora) ----------
+function blobB64(b){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(b); }); }
+async function subirAudio(a){
+  if (!ajustes().url || a.idDrive) return !!a.idDrive;
+  const leer = async () => (await pedir(db.transaction("audios").objectStore("audios").get(a.id))) || a;
+  if (a.blob && a.blob.size > 35*1048576){ const b = await leer(); b.subida = "grande"; await guardar(b); return false; }
+  try{
+    const j = await llamarPost({accion:"subir", tipo:a.tipo, nombre:a.nombre, mime:a.mime, finca:a.finca, fecha:a.fecha, hora:a.hora, nota:notaReunion(a), duracion:a.duracion||0, datos: await blobB64(a.blob)});
+    const b = await leer(); b.idDrive = j.id; b.subida = "ok"; await guardar(b); a.idDrive = j.id;
+    if (b.estado === "listo") await terminarEnDrive(b);
+    return true;
+  }catch(e){ const b = await leer(); b.subida = "falta"; await guardar(b); return false; }
+}
+let subiendo = false;
+async function subirFaltantes(){
+  if (subiendo || !ajustes().url || !db) return; subiendo = true;
+  try { for (const a of (await todos()).filter(x => x.reunion && !x.idDrive && x.subida === "falta")) await subirAudio(a); } finally { subiendo = false; }
+  pintar();
+}
+window.addEventListener("online", subirFaltantes);
+
 
 // ---------- Google Drive (receptor Apps Script) ----------
 function ajustes(){ return {url:(localStorage.getItem("tc_url")||"").trim(), clave:localStorage.getItem("tc_clave")||"", mover: localStorage.getItem("tc_mover")!=="no"}; }
@@ -404,7 +513,8 @@ $("#btnDrive").onclick = async () => {
       i++; $("#estadoDrive").textContent = "Descargando "+i+" de "+nuevos.length+": "+f.nombre;
       const j = await llamarGet({accion:"archivo", id:f.id});
       const info = leerNombre(f.nombre); let extra = {}; try { extra = JSON.parse(f.info||"{}"); } catch(e){}
-      await guardar({id:"d_"+f.id, idDrive:f.id, nombre:f.nombre, tipo: f.tipo || info.tipo, finca: extra.finca || info.finca, fecha: extra.fecha || info.fecha, hora: info.hora, nota: extra.nota||info.nota||"", duracion: extra.duracion||0, mime:j.mime, blob: base64ABlob(j.datos, j.mime), origen:"drive", estado:"pendiente", texto:"", creado:new Date().toISOString()});
+      const nr = leerNota(extra.nota); const reu = nr ? {reunion:nr.reunion, parte:nr.parte||1, ultima:!!nr.ultima} : (info.reunion ? {reunion:info.reunion, parte:info.parte||1} : {});
+      await guardar({id:"d_"+f.id, idDrive:f.id, nombre:f.nombre, ...reu, tipo: f.tipo || info.tipo, finca: extra.finca || info.finca, fecha: extra.fecha || info.fecha, hora: info.hora, nota: nr ? "" : (extra.nota||info.nota||""), duracion: extra.duracion||0, mime:j.mime, blob: base64ABlob(j.datos, j.mime), origen:"drive", estado:"pendiente", texto:"", creado:new Date().toISOString()});
       pintar();
     }
     $("#estadoDrive").textContent = "✅ Se trajeron "+nuevos.length+" audio(s) de Drive.";
@@ -570,28 +680,49 @@ async function transcribir(a){
     a.texto = lineas.join("\n") || "(No se detectó voz en este audio)";
     a.estado = "listo"; a.error = ""; a.transcritoEn = new Date().toISOString();
     a.segundosProceso = Math.round((Date.now()-t0)/1000);
+    { const fr = await pedir(db.transaction("audios").objectStore("audios").get(a.id)); if (fr) ["idDrive","subida"].forEach(k => { if (fr[k] && !a[k]) a[k] = fr[k]; }); }
     await guardar(a);
-    if (a.origen === "drive" && a.idDrive && ajustes().mover){
-      estado(100, "Guardando en Drive…");
-      try { await llamarPost({accion:"terminar", id:a.idDrive, tipo:a.tipo, texto: bloqueTexto(a)}); a.movido = true; await guardar(a); }
-      catch(e){ a.error = "Se transcribió, pero no se pudo mover en Drive: "+e.message+". Queda en Pendientes; puedes moverlo a mano a Transcritos."; await guardar(a); }
-    }
+    await terminarEnDrive(a, estado);
   }catch(e){
     a.estado = "error"; a.error = "No se pudo transcribir: "+e.message; await guardar(a);
   }finally{ delete enCurso[a.id]; pintar(); }
 }
 
+async function terminarEnDrive(a, estado){
+  if (!ajustes().mover) return;
+  if (!a.reunion){
+    if (!(a.origen === "drive" && a.idDrive)) return;
+    estado && estado(100, "Guardando en Drive…");
+    try { await llamarPost({accion:"terminar", id:a.idDrive, tipo:a.tipo, texto: bloqueTexto(a)}); a.movido = true; await guardar(a); }
+    catch(e){ a.error = "Se transcribió, pero no se pudo mover en Drive: "+e.message+". Queda en Pendientes; puedes moverlo a mano a Transcritos."; await guardar(a); }
+    return;
+  }
+  // Reunión: cuando están transcritos todos sus trozos, el texto completo va con el primero y los demás solo pasan a Transcritos
+  const ps = await partesDe(a), max = Math.max(...ps.map(x => x.parte||1));
+  if (!(ps.some(x => x.ultima) && ps.length === max && ps.every(x => x.estado === "listo" && x.idDrive))) return;
+  estado && estado(100, "Guardando en Drive…");
+  for (const x of ps){
+    if (x.movido) continue;
+    try { await llamarPost({accion:"terminar", id:x.idDrive, tipo:x.tipo, texto: x === ps[0] ? textoReunion(ps) : ""}); x.movido = true; x.error = ""; await guardar(x); }
+    catch(e){ x.error = "Se transcribió, pero no se pudo mover en Drive: "+e.message+"."; await guardar(x); }
+  }
+}
+
 // ---------- Texto para las actas ----------
+
 function bloqueTexto(a){
   return "--- "+(a.tipo||"")+" · "+(a.finca||"Sin finca")+" · "+(a.fecha||"Sin fecha")+(a.hora? " "+a.hora : "")+(a.nota? " · "+a.nota : "")+" · "+mmss(a.duracion)+" min · "+a.nombre+" ---\n"+(a.texto||"");
 }
 async function textoCompleto(){
   const ft = $("#filtroTipo").value;
-  const listos = (await todos()).filter(a => a.estado==="listo" && a.texto && (!ft || a.tipo===ft)).sort((a,b)=>((a.tipo||"")+(a.finca||"")+(a.fecha||"")+(a.hora||"")).localeCompare((b.tipo||"")+(b.finca||"")+(b.fecha||"")+(b.hora||"")));
+  const lista = await todos(), vistos = new Set();
+  const listos = lista.filter(a => a.estado==="listo" && a.texto && (!ft || a.tipo===ft)).sort((a,b)=>((a.tipo||"")+(a.finca||"")+(a.fecha||"")+(a.hora||"")).localeCompare((b.tipo||"")+(b.finca||"")+(b.fecha||"")+(b.hora||"")));
   if (!listos.length) return "";
   let out = "TRANSCRIPCIONES PARA ACTAS "+(ft||"MIRFE / MIPE")+"\nGenerado: "+new Date().toLocaleString("es-CO")+"\nTranscripción automática: revisar nombres, cifras y productos.\n";
   let grupo = "";
-  listos.forEach(a => { const g = (a.tipo||"")+" · "+(a.finca||"Sin finca")+" · "+(a.fecha||"Sin fecha"); if (g!==grupo){ grupo=g; out += "\n==== "+g+" ====\n"; } out += "\n"+bloqueTexto(a)+"\n"; });
+  listos.forEach(a => { const g = (a.tipo||"")+" · "+(a.finca||"Sin finca")+" · "+(a.fecha||"Sin fecha"); if (g!==grupo){ grupo=g; out += "\n==== "+g+" ====\n"; }
+    if (a.reunion){ const k = grupoDe(a); if (vistos.has(k)) return; vistos.add(k); out += "\n"+textoReunion(lista.filter(x => grupoDe(x) === k).sort((x,y)=>(x.parte||1)-(y.parte||1)))+"\n"; return; }
+    out += "\n"+bloqueTexto(a)+"\n"; });
   return out;
 }
 async function copiar(t, boton){
@@ -621,6 +752,9 @@ $("#volTeams").oninput = e => { $("#vT").textContent = e.target.value; if (gT) g
 $("#volMic").oninput = e => { $("#vM").textContent = e.target.value; if (gM) gM.gain.value = e.target.value/100; };
 function medir(analizador, el){ const d = new Uint8Array(analizador.fftSize); return () => { analizador.getByteTimeDomainData(d); let m=0; for (const v of d) m = Math.max(m, Math.abs(v-128)); el.style.width = Math.min(100, m/128*160)+"%"; }; }
 async function iniciarGrabacion(){
+  const r0 = leerReunion("g");
+  if (!r0.finca){ aviso("Escribe la finca o grupo de la reunión antes de grabar.", "error", 6000); $("#gFinca").focus(); return; }
+  localStorage.setItem("tc_reunion", JSON.stringify({...soloReunion(r0), tipo:r0.tipo, finca:r0.finca}));
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ aviso("Este navegador no permite grabar el audio de otras ventanas. Usa Chrome o Edge actualizados en el computador.", "error"); return; }
   try{
     fPantalla = await navigator.mediaDevices.getDisplayMedia({video:true, audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}, systemAudio:"include", selfBrowserSurface:"exclude", surfaceSwitching:"include"});
@@ -643,30 +777,52 @@ async function iniciarGrabacion(){
   fPantalla.getVideoTracks().forEach(t => { t.onended = () => { if (rec && rec.state!=="inactive") detenerGrabacion(); }; });
   fPantalla.getAudioTracks().forEach(t => { t.onended = () => { if (rec && rec.state!=="inactive") detenerGrabacion(); }; });
   const mime = ["audio/webm;codecs=opus","audio/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
-  rec = new MediaRecorder(dest.stream, mime ? {mimeType:mime, audioBitsPerSecond:48000} : {});
   const ahora = new Date();
-  sesionG = {sesion:"c"+ahora.getTime(), tipo:$("#gTipo").value, finca:$("#gFinca").value.trim() || "Comite", fecha:fechaLocal(ahora), hora:pad(ahora.getHours())+":"+pad(ahora.getMinutes()), mime:(rec.mimeType||"audio/webm").split(";")[0]};
-  { const t = db.transaction("sesiones","readwrite"); t.objectStore("sesiones").put(sesionG); await hecho(t); }
-  const ses = sesionG.sesion;
-  rec.ondataavailable = ev => { if (ev.data && ev.data.size){ const t = db.transaction("trozos","readwrite"); t.objectStore("trozos").add({sesion:ses, t:Date.now(), blob:ev.data}); } };
-  const meta = sesionG;
-  rec.onstop = () => setTimeout(() => cerrarSesion(meta, recAcum, true), 400);
-  rec.start(10000);
-  recIni = Date.now(); recAcum = 0; recReloj = setInterval(()=> $("#reloj").textContent = mmss(segG()), 500);
+  grabG = {base:{tipo:r0.tipo, finca:r0.finca, fecha:fechaLocal(ahora), hora:pad(ahora.getHours())+":"+pad(ahora.getMinutes()), reunion:soloReunion(r0)}, id:"c"+ahora.getTime(), mime, stream:dest.stream, parte:0, desde:0};
+  partesUI = []; recIni = Date.now(); recAcum = 0;
+  await nuevaParte();
+  recReloj = setInterval(tickG, 500);
   $("#btnGrabar").textContent = "⏹ Detener y guardar"; $("#btnGrabar").classList.add("rojo"); $("#btnPausaG").classList.remove("oculto"); $("#btnPausaG").textContent = "Pausar";
-  ["#gTipo","#gFinca","#gMic"].forEach(s=>$(s).disabled = true);
+  bloquearForm(true);
 }
+let SEG_PARTE = 600, grabG = null, partesUI = [];
+function bloquearForm(b){ document.querySelectorAll("#gDatos input, #gDatos select, #gDatos button, #gMic").forEach(e => e.disabled = b); }
+async function nuevaParte(){
+  const g = grabG; g.parte++; const n = g.parte;
+  const r = new MediaRecorder(g.stream, g.mime ? {mimeType:g.mime, audioBitsPerSecond:48000} : {});
+  const meta = {sesion:g.id+"_p"+n, ...g.base, parte:n, desde:g.desde, mime:(r.mimeType||g.mime||"audio/webm").split(";")[0]};
+  { const t = db.transaction("sesiones","readwrite"); t.objectStore("sesiones").put(meta); await hecho(t); }
+  r.ondataavailable = ev => { if (ev.data && ev.data.size){ const t = db.transaction("trozos","readwrite"); t.objectStore("trozos").add({sesion:meta.sesion, t:Date.now(), blob:ev.data}); } };
+  r.onstop = () => setTimeout(() => cerrarSesion(meta, meta.dur||0, true), 400);
+  r.start(10000);
+  partesUI.push({n, desde:g.desde, estado:"Grabando…", cls:"trabajando"}); pintarPartes();
+  rec = r; sesionG = meta;
+}
+async function rotarParte(){
+  const g = grabG; if (!g || g.rotando) return; g.rotando = true;
+  const viejo = rec, mv = sesionG, s = segG(); mv.dur = s - mv.desde; g.desde = s;
+  try { await nuevaParte(); } finally { setTimeout(() => { try { if (viejo.state !== "inactive") viejo.stop(); } catch(e){} g.rotando = false; }, 1000); } // 1 s de cruce: el audio no se corta
+}
+function tickG(){ const s = segG(); $("#reloj").textContent = mmss(s); if (grabG && rec && rec.state === "recording" && sesionG && s - sesionG.desde >= SEG_PARTE) rotarParte(); }
+function pintarPartes(){
+  const c = $("#partesG"); if (!c) return;
+  c.innerHTML = partesUI.length ? '<p style="margin:14px 0 4px"><b>Trozos de '+Math.round(SEG_PARTE/60)+' minutos</b> <span class="mini">(se guardan solos, el audio no se corta)</span></p>'+
+    partesUI.map(p => '<div class="parte"><b>Parte '+p.n+'</b><span class="mini">'+mmss(p.desde)+' – '+(p.hasta != null ? mmss(p.hasta) : 'ahora')+'</span><span class="etq '+(p.cls||"")+'">'+esc(p.estado)+'</span></div>').join("") : "";
+}
+function estadoParte(n, txt, cls, hasta){ const p = partesUI.find(x => x.n === n); if (!p) return; p.estado = txt; if (cls !== undefined) p.cls = cls; if (hasta != null) p.hasta = hasta; pintarPartes(); }
+
 function segG(){ return recAcum + (rec && rec.state==="recording" ? (Date.now()-recIni)/1000 : 0); }
 function detenerGrabacion(){
   if (!rec) return;
   recAcum = segG();
+  if (sesionG && sesionG.parte){ sesionG.dur = recAcum - (sesionG.desde||0); sesionG.ultima = true; }
   if (rec.state !== "inactive") rec.stop();
   clearInterval(recReloj); cancelAnimationFrame(animG);
   [fPantalla, fMic].forEach(f => f && f.getTracks().forEach(t=>t.stop())); fPantalla = fMic = null;
   if (ctxG) ctxG.close().catch(()=>{}); ctxG = gT = gM = null;
   $("#nivelTeams").style.width = $("#nivelMic").style.width = "0";
   $("#btnGrabar").textContent = "⏺ Iniciar grabación"; $("#btnGrabar").classList.remove("rojo"); $("#btnPausaG").classList.add("oculto");
-  ["#gTipo","#gFinca","#gMic"].forEach(s=>$(s).disabled = false);
+  bloquearForm(false);
 }
 async function cerrarSesion(meta, dur, descargar){
   const tr = (await pedir(db.transaction("trozos").objectStore("trozos").index("sesion").getAll(meta.sesion))).sort((a,b)=>a.t-b.t);
@@ -674,15 +830,28 @@ async function cerrarSesion(meta, dur, descargar){
   const keys = await pedir(t.objectStore("trozos").index("sesion").getAllKeys(meta.sesion));
   if (tr.length){
     const blob = new Blob(tr.map(x=>x.blob), {type:meta.mime||"audio/webm"});
-    const nombre = meta.tipo+"_"+sinTildes(meta.finca)+"_"+meta.fecha+"_"+meta.hora.replace(":","-")+(descargar?"":"_recuperado")+".webm";
+    const reu = !!meta.reunion;
+    const nombre = reu ? nombreReunion({tipo:meta.tipo, finca:meta.finca, clase:meta.reunion.clase}, meta.fecha, meta.hora, meta.parte||1, "webm")
+                       : meta.tipo+"_"+sinTildes(meta.finca)+"_"+meta.fecha+"_"+meta.hora.replace(":","-")+(descargar?"":"_recuperado")+".webm";
     const a = {id:meta.sesion, nombre, tipo:meta.tipo, finca:meta.finca, fecha:meta.fecha, hora:meta.hora, mime:blob.type, blob, duracion:dur||0, origen:"comite", estado:"pendiente", texto:"", creado:new Date().toISOString()};
+    if (reu){ a.reunion = meta.reunion; a.parte = meta.parte||1; a.ultima = !!meta.ultima; }
     keys.forEach(k => t.objectStore("trozos").delete(k)); t.objectStore("sesiones").delete(meta.sesion); await hecho(t);
     await guardar(a);
-    if (descargar) descargarBlob(blob, nombre);
-    aviso((descargar? "✅ Grabación guardada y descargada: " : "Se recuperó una grabación de comité que quedó interrumpida: ")+"<b>"+esc(nombre)+"</b>. Está en la lista de audios para transcribir.", "ok");
+    if (reu){
+      const n = a.parte, hasta = dur ? (meta.desde||0)+dur : null;
+      if (ajustes().url){ estadoParte(n, "Guardada · subiendo…", "trabajando", hasta); const ok = await subirAudio(a); estadoParte(n, ok ? "Guardada · subida a Drive" : "Guardada · se sube al volver la señal", ok ? "listo" : ""); }
+      else { if (descargar) descargarBlob(blob, nombre); estadoParte(n, "Guardada en este computador", "listo", hasta); }
+      if (!descargar) aviso("Se recuperó un trozo de reunión que quedó interrumpido: <b>"+esc(nombre)+"</b>. Está en la lista de audios para transcribir.", "ok");
+      else if (a.ultima) aviso("✅ Reunión guardada en "+a.parte+" trozo(s). Están en la lista de audios para transcribir.", "ok", 8000);
+    } else {
+      if (descargar) descargarBlob(blob, nombre);
+      aviso((descargar? "✅ Grabación guardada y descargada: " : "Se recuperó una grabación de comité que quedó interrumpida: ")+"<b>"+esc(nombre)+"</b>. Está en la lista de audios para transcribir.", "ok");
+    }
   } else { keys.forEach(k => t.objectStore("trozos").delete(k)); t.objectStore("sesiones").delete(meta.sesion); await hecho(t); }
-  rec = null; $("#reloj").textContent = "00:00"; pintar();
+  if (!meta.parte || meta.ultima){ if (descargar || !grabG){ rec = null; grabG = null; $("#reloj").textContent = "00:00"; } }
+  pintar();
 }
+
 $("#btnGrabar").onclick = () => { if (rec && rec.state !== "inactive") detenerGrabacion(); else iniciarGrabacion(); };
 $("#btnPausaG").onclick = () => { if (!rec) return; if (rec.state==="recording"){ recAcum = segG(); rec.pause(); $("#btnPausaG").textContent="Continuar"; } else if (rec.state==="paused"){ recIni = Date.now(); rec.resume(); $("#btnPausaG").textContent="Pausar"; } };
 window.addEventListener("beforeunload", e => { if ((rec && rec.state!=="inactive") || trabajando){ e.preventDefault(); e.returnValue = ""; } });
@@ -691,16 +860,20 @@ window.addEventListener("beforeunload", e => { if ((rec && rec.state!=="inactive
 (async function(){
   try { db = await abrirDB(); } catch(e){ aviso("No se pudo abrir el almacenamiento del navegador ("+esc(e && e.message)+").", "error"); return; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  let prevR = {}; try { prevR = JSON.parse(localStorage.getItem("tc_reunion")||"{}"); } catch(e){}
+  $("#gDatos").innerHTML = formReunionHTML("g", prevR, false);
   const ses = await pedir(db.transaction("sesiones").objectStore("sesiones").getAll());
-  for (const s of ses) await cerrarSesion(s, 0, false);
+  const maxP = {}; ses.forEach(s => { if (s.parte){ const k = s.sesion.replace(/_p\d+$/,""); maxP[k] = Math.max(maxP[k]||0, s.parte); } });
+  for (const s of ses){ if (s.parte) s.ultima = s.parte === maxP[s.sesion.replace(/_p\d+$/,"")]; await cerrarSesion(s, s.dur||0, false); }
   pintar();
+  subirFaltantes();
   let cacheOk = false; try { if (window.caches){ await caches.open("prueba"); cacheOk = true; } } catch(e){}
   if (!cacheOk) $("#estadoCache").textContent = "⚠️ Abriste el archivo directo desde el computador: así el navegador no guarda el modelo y lo vuelve a descargar cada vez. Abre la versión publicada (https) para que quede guardado.";
   else $("#estadoCache").textContent = "✅ El modelo queda guardado en este navegador después de la primera descarga.";
   if (MOVIL || !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
     $("#btnGrabar").disabled = true;
     const av = document.createElement("div"); av.className = "aviso";
-    av.innerHTML = "<div>Grabar el comité de Teams solo funciona en el computador, con Chrome o Edge. En el celular puedes traer los audios de Drive y transcribirlos (con el tamaño «Muy rápido», que es el que viene por defecto aquí).</div>";
+    av.innerHTML = "<div>Grabar la reunión de Teams solo funciona en el computador, con Chrome o Edge. En el celular puedes traer los audios de Drive y transcribirlos (con el tamaño «Muy rápido», que es el que viene por defecto aquí).</div>";
     $("#p-grabar").prepend(av);
   }
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(()=>{});

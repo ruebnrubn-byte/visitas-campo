@@ -1,0 +1,32 @@
+{
+  "id": "./transcriptor.html",
+  "name": "Transcriptor de reuniones",
+  "short_name": "Transcriptor",
+  "description": "Graba reuniones de Teams y transcribe audios MIRFE/MIPE",
+  "lang": "es",
+  "start_url": "./transcriptor.html",
+  "scope": "./transcriptor.html",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "icon-transcriptor-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-transcriptor-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-transcriptor-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
