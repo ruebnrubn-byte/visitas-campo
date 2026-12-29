@@ -36,6 +36,11 @@
   .chips{gap:8px}.chips button{border-radius:16px}
   .parte{display:flex;gap:10px;align-items:center;border:1px solid var(--borde);border-radius:8px;padding:8px 10px;margin-top:6px;background:#fafcfa}.parte .etq{margin-left:auto}
   .reu{font-size:13px;color:#374151;margin-top:4px}
+  .gchips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .gchip{display:inline-flex;align-items:center;gap:4px;background:#e3ece6;border:1px solid #bed2c6;border-radius:14px;padding:3px 4px 3px 11px;font-size:13px}
+  .gchip button{background:none;color:#6b7280;padding:0 6px;font-size:15px;line-height:1}
+  .corr{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;margin-top:6px}
+  .corr button{background:none;color:#6b7280;padding:4px 8px;font-size:16px}
   .aviso{font-size:14px;padding:10px 12px;border-radius:8px;background:#fff7e0;border:1px solid #f1d98a;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
   .aviso.error{background:#fdecea;border-color:#f5b7b1}
   .aviso.ok{background:#e7f6ed;border-color:#a9dcbc}
@@ -188,6 +193,21 @@
       <p class="mini" id="estadoCache"></p>
     </div>
     <div class="tarjeta">
+      <h2>Palabras de campo (pistas para Whisper)</h2>
+      <p class="mini" style="margin:0">Antes de cada trozo, Whisper lee esta lista como si se hubiera dicho justo antes. Así, cuando oye algo parecido, escoge estas palabras. Mejor pocas y de verdad usadas: una lista muy larga confunde a Whisper.</p>
+      <div class="gchips" id="glosChips"></div>
+      <div class="fila"><input id="glosNueva" placeholder="Escribe una palabra o frase (puedes pegar varias separadas por coma)" style="flex:1;min-width:220px"><button id="glosAgregar">Agregar</button></div>
+      <label style="margin-top:10px;display:flex;gap:10px;align-items:center;color:#1b1f1d;font-size:14px"><input type="checkbox" id="glosUsar" style="width:auto;margin:0;flex:0 0 auto"> Usar las palabras como pistas al transcribir</label>
+    </div>
+    <div class="tarjeta">
+      <h2>Correcciones automáticas</h2>
+      <p class="mini" style="margin:0">Después de transcribir, se cambia lo que salió por lo correcto. Funciona siempre, aunque Whisper no haga caso de las pistas. Separa con « / » varias formas de lo que sale mal.</p>
+      <div class="corr" style="margin-top:10px"><b class="mini">Lo que salió</b><span></span><b class="mini">Lo que es</b><span></span></div>
+      <div id="corrLista"></div>
+      <div class="fila" style="margin-top:8px"><button class="sec" id="corrAgregar">+ Agregar corrección</button></div>
+      <p class="mini">Al revisar un texto también puedes seleccionar la palabra mal escrita y tocar «Corregir siempre»: queda en esta lista.</p>
+    </div>
+    <div class="tarjeta">
       <details>
         <summary>Si no carga el modelo</summary>
         <p>El modelo se baja de <code>huggingface.co</code> y la librería de <code>cdn.jsdelivr.net</code>. Si la red de la empresa bloquea alguno, saldrá un error al cargar. Opciones:</p>
@@ -242,6 +262,21 @@ async function cargar(modelo, disp, movil) {
   actual = modelo + "|" + disp;
   return device;
 }
+/* Pistas (glosario): la librería no trae prompt_ids, así que se arma la entrada del decodificador como lo hace Whisper:
+   <|startofprev|> pistas <|startoftranscript|> <|es|> <|transcribe|> <|notimestamps|>, y se lee solo lo nuevo. */
+async function conPistas(audio, pistas) {
+  const tk = asr.tokenizer, id = t => { const v = tk.model.tokens_to_ids.get(t); if (v === undefined) throw new Error("falta " + t); return v; };
+  const feats = await asr.processor(audio);
+  let prev = tk.encode(" " + pistas, { add_special_tokens: false }); if (prev.length > 200) prev = prev.slice(-200);
+  const init = [id("<|startofprev|>"), ...prev, id("<|startoftranscript|>"), id("<|es|>"), id("<|transcribe|>"), id("<|notimestamps|>")];
+  const out = await asr.model.generate({ inputs: feats.input_features, decoder_input_ids: init, max_new_tokens: 224 });
+  const seq = (out.sequences || out).tolist()[0].map(Number).slice(init.length);
+  const txt = tk.decode(seq, { skip_special_tokens: true }).trim();
+  const n = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const p = n(pistas).slice(0, 25);
+  if (p.length > 15 && n(txt).includes(p)) return null; // repitió la lista: se transcribe sin pistas
+  return txt;
+}
 self.onmessage = async ev => {
   const m = ev.data;
   try {
@@ -250,8 +285,10 @@ self.onmessage = async ev => {
       const device = await cargar(m.modelo, m.disp, m.movil);
       post({ t: "listo", device, n: m.n });
     } else if (m.t === "segmento") {
-      const out = await asr(m.audio, { language: "spanish", task: "transcribe", return_timestamps: false });
-      post({ t: "texto", n: m.n, texto: (out && out.text || "").trim() });
+      let texto = null, pistasOk = false;
+      if (m.pistas) { try { texto = await conPistas(m.audio, m.pistas); pistasOk = texto !== null; } catch (e) { texto = null; } }
+      if (texto === null) { const out = await asr(m.audio, { language: "spanish", task: "transcribe", return_timestamps: false }); texto = (out && out.text || "").trim(); }
+      post({ t: "texto", n: m.n, texto, pistasOk });
     }
   } catch (e) {
     post({ t: "error", n: m.n, error: String(e && e.message || e) });
@@ -362,6 +399,15 @@ function fila(a){
     const ta = document.createElement("textarea"); ta.className="resultado"; ta.value = a.texto||""; ta.rows = Math.min(16, Math.max(5, (a.texto||"").split("\n").length+1));
     ta.onchange = async () => { a.texto = ta.value; await guardar(a); };
     d.appendChild(ta);
+    const bCs = document.createElement("button"); bCs.className = "sec"; bCs.textContent = "Corregir siempre…"; bCs.style.marginTop = "6px";
+    bCs.onclick = async () => {
+      const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+      if (!sel){ aviso("Primero selecciona en el texto la palabra que salió mal.", "", 5000); return; }
+      const bien = prompt("«"+sel+"» se cambiará siempre por:", ""); if (!bien || !bien.trim()) return;
+      const L = correcciones(); L.push([sel, bien.trim()]); guardarCorrecciones(L); pintarCorrecciones();
+      a.texto = corregir(ta.value); ta.value = a.texto; await guardar(a); aviso("Corrección guardada: «"+esc(sel)+"» → «"+esc(bien.trim())+"».", "ok", 5000);
+    };
+    d.appendChild(bCs);
   }
   if (a.error) { const p = document.createElement("p"); p.className="mini"; p.style.color="var(--rojo)"; p.textContent = a.error; d.appendChild(p); }
   return d;
@@ -669,8 +715,8 @@ async function transcribir(a){
     for (const s of segs){
       if (!s.silencio){
         const trozo = audio.slice(s.desde, s.hasta);
-        const r = await pedirWorker({t:"segmento", audio: trozo}, [trozo.buffer]);
-        const txt = limpiarTexto(r.texto);
+        const r = await pedirWorker({t:"segmento", audio: trozo, pistas: textoPistas()}, [trozo.buffer]);
+        const txt = corregir(limpiarTexto(r.texto));
         if (txt) lineas.push("["+mmss(s.inicio)+"] "+txt);
       }
       hechos++;
@@ -707,6 +753,51 @@ async function terminarEnDrive(a, estado){
     catch(e){ x.error = "Se transcribió, pero no se pudo mover en Drive: "+e.message+"."; await guardar(x); }
   }
 }
+
+// ---------- Palabras de campo (pistas) y correcciones automáticas ----------
+const GLOSARIO_BASE = ["bloque","válvula","nave","cama","drenaje","conductividad eléctrica","CE","pH","nitrato de potasio","partes por millón","ponchados","amarillamiento","hoja bajera","trips","ácaros","mildeo velloso","botrytis","umbral","fertirriego","hidroponía","MIRFE","MIPE","Flora Nova","Santa Bárbara","Vista","Freedom","spinosad"];
+const CORRECCIONES_BASE = [["nitrato de potas","nitrato de potasio"],["homilla","amarillamiento"],["conductividad electrica","conductividad eléctrica"],["partes por mil","partes por millón"],["mirfe / mir fe / mirfé","MIRFE"],["mipe / mi pe","MIPE"]];
+function glosario(){ try { const g = JSON.parse(localStorage.getItem("tc_glosario")); if (Array.isArray(g)) return g; } catch(e){} return GLOSARIO_BASE.slice(); }
+function guardarGlosario(g){ localStorage.setItem("tc_glosario", JSON.stringify(g)); }
+function usarPistas(){ return localStorage.getItem("tc_pistas") !== "no"; }
+function textoPistas(){ const g = glosario().filter(Boolean); return usarPistas() && g.length ? g.join(", ")+"." : ""; }
+function correcciones(){ try { const c = JSON.parse(localStorage.getItem("tc_correcciones")); if (Array.isArray(c)) return c; } catch(e){} return CORRECCIONES_BASE.map(x => x.slice()); }
+function guardarCorrecciones(c){ localStorage.setItem("tc_correcciones", JSON.stringify(c)); }
+function patronDe(t){
+  const V = {a:"[aáàä]", e:"[eéèë]", i:"[iíìï]", o:"[oóòö]", u:"[uúùü]"};
+  return String(t).trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split("").map(ch => { const l = ch.toLowerCase();
+    if (V[l]) return V[l]; if (/\s/.test(ch)) return "\\s+"; return ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("").replace(/(\\s\+)+/g, "\\s+");
+}
+function corregir(texto){
+  let s = String(texto||"");
+  correcciones().forEach(([mal, bien]) => { bien = String(bien||"").trim(); if (!bien || bien.startsWith("(")) return;
+    String(mal||"").split(" / ").map(x => x.trim()).filter(Boolean).forEach(m => {
+      try { s = s.replace(new RegExp("(?<![\\p{L}\\p{N}])"+patronDe(m)+"(?![\\p{L}\\p{N}])", "giu"), bien); } catch(e){} }); });
+  return s;
+}
+function pintarGlosario(){
+  const c = $("#glosChips"); if (!c) return; c.innerHTML = "";
+  glosario().forEach((w, i) => { const sp = document.createElement("span"); sp.className = "gchip"; sp.textContent = w;
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Quitar"; x.onclick = () => { const g = glosario(); g.splice(i,1); guardarGlosario(g); pintarGlosario(); };
+    sp.appendChild(x); c.appendChild(sp); });
+  $("#glosUsar").checked = usarPistas();
+}
+function pintarCorrecciones(){
+  const c = $("#corrLista"); if (!c) return; c.innerHTML = "";
+  correcciones().forEach((par, i) => { const f = document.createElement("div"); f.className = "corr";
+    const a = document.createElement("input"); a.value = par[0]||""; a.placeholder = "lo que salió";
+    const b = document.createElement("input"); b.value = par[1]||""; b.placeholder = "lo que es";
+    const g = () => { const L = correcciones(); L[i] = [a.value, b.value]; guardarCorrecciones(L); }; a.onchange = g; b.onchange = g;
+    const fl = document.createElement("span"); fl.textContent = "→"; fl.className = "mini";
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Quitar"; x.onclick = () => { const L = correcciones(); L.splice(i,1); guardarCorrecciones(L); pintarCorrecciones(); };
+    f.append(a, fl, b, x); c.appendChild(f); });
+}
+$("#glosAgregar").onclick = () => { const nuevas = $("#glosNueva").value.split(",").map(x => x.trim()).filter(Boolean); if (!nuevas.length) return;
+  const g = glosario(); nuevas.forEach(w => { if (!g.some(x => x.toLowerCase() === w.toLowerCase())) g.push(w); }); guardarGlosario(g); $("#glosNueva").value = ""; pintarGlosario(); };
+$("#glosNueva").onkeydown = e => { if (e.key === "Enter") $("#glosAgregar").click(); };
+$("#glosUsar").onchange = () => localStorage.setItem("tc_pistas", $("#glosUsar").checked ? "si" : "no");
+$("#corrAgregar").onclick = () => { const L = correcciones(); L.push(["",""]); guardarCorrecciones(L); pintarCorrecciones(); const ins = $("#corrLista").querySelectorAll("input"); if (ins.length) ins[ins.length-2].focus(); };
+pintarGlosario(); pintarCorrecciones();
 
 // ---------- Texto para las actas ----------
 
