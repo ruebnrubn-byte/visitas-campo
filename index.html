@@ -1917,6 +1917,7 @@ render();initDir();
     else if(ac==='compartir'&&a)compartir(a);
     else if(ac==='bajar'&&a)bajar(a);
     else if(ac==='borrar'&&a){if(confirm('¿Borrar esta nota de voz de las '+a.hora+'?'+(a.subido?'':'\nTodavía no está subida a Drive: se perderá.'))){await borrarNota(a.id);contarPendientes();pintarTarjeta()}}
+    else if(ac==='verclave'){const i=q('#dictClave');if(i)i.type=i.type==='password'?'text':'password'}
     else if(ac==='guardarcfg'){localStorage.setItem('dict_url',q('#dictUrl').value.trim());localStorage.setItem('dict_clave',q('#dictClave').value);toast('Guardado');pintarTarjeta()}
     else if(ac==='probar'){localStorage.setItem('dict_url',q('#dictUrl').value.trim());localStorage.setItem('dict_clave',q('#dictClave').value);
       try{const r=await fetch(cfg().url+'?accion=ping&clave='+encodeURIComponent(cfg().clave));const j=await r.json();toast(j.ok?'✅ Conexión correcta':'❌ '+(j.error||'Error'))}catch(x){toast('❌ Sin respuesta: revisa la señal y la dirección')}}
@@ -1940,7 +1941,7 @@ render();initDir();
         <button type="button" class="btn full" id="dictSubir" data-dict="subir" style="margin-top:8px">⬆️ Subir notas de voz a Drive${pendAud?' ('+pendAud+')':''}</button>
         <p class="muted" style="margin:10px 0 0">Receptor de Drive para las notas de voz (es aparte de la conexión con Sheets).</p>
         <label>Dirección del receptor (termina en /exec)</label><input id="dictUrl" value="${esc(cfg().url)}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off">
-        <label>Clave</label><input id="dictClave" value="${esc(cfg().clave)}" autocomplete="off">
+        <label>Clave</label><div style="display:flex;gap:8px"><input id="dictClave" type="password" value="${esc(cfg().clave)}" autocomplete="off"><button type="button" class="btn sm sec" data-dict="verclave" aria-label="Mostrar u ocultar la clave" style="flex:none">👁</button></div>
         <div class="btns" style="margin-top:8px"><button type="button" class="btn sm" data-dict="guardarcfg">Guardar</button><button type="button" class="btn sm sec" data-dict="probar">Probar conexión</button></div>`;
       pnl.appendChild(d)}}catch(e){}return r}}
   const renderOriginal=render;

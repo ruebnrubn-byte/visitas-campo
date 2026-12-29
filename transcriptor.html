@@ -152,9 +152,9 @@
       <p class="mini">La misma dirección y clave del receptor que pusiste en el grabador del celular. Se guardan solo en este computador.</p>
       <div class="rejilla">
         <div style="grid-column:span 2"><label>Dirección del receptor (termina en /exec)</label><input id="urlScript" placeholder="https://script.google.com/macros/s/…/exec"></div>
-        <div><label>Clave</label><input id="claveScript"></div>
+        <div><label>Clave</label><div style="display:flex;gap:6px"><input id="claveScript" type="password" autocomplete="off"><button type="button" class="sec" id="verClave" aria-label="Mostrar u ocultar la clave" style="flex:0 0 auto">👁</button></div></div>
       </div>
-      <label style="margin-top:10px;display:flex;gap:8px;align-items:center;color:#1b1f1d;font-size:14px"><input type="checkbox" id="moverAlTerminar" style="width:auto" checked> Al transcribir un audio de Drive, guardar el texto en <b>Transcripciones</b> y pasar el audio a <b>Transcritos</b></label>
+      <label style="margin-top:10px;display:flex;gap:10px;align-items:flex-start;color:#1b1f1d;font-size:14px;line-height:1.4"><input type="checkbox" id="moverAlTerminar" style="width:auto;flex:0 0 auto;margin-top:2px" checked><span>Al transcribir un audio de Drive, guardar el texto en <b>Transcripciones</b> y pasar el audio a <b>Transcritos</b></span></label>
       <div class="fila" style="margin-top:10px"><button id="btnGuardar">Guardar</button><button class="sec" id="btnProbar">Probar conexión</button><span class="mini" id="estadoAjustes"></span></div>
     </div>
     <div class="tarjeta">
@@ -194,26 +194,39 @@
 
 <!-- ===================== Código del trabajador de Whisper ===================== -->
 <script type="text/plain" id="codigoWorker">
-import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
-env.allowLocalModels = false;
-let cacheOk = false;
-try { if (typeof caches !== "undefined") { await caches.open("transformers-cache"); cacheOk = true; } } catch (e) { cacheOk = false; }
-env.useBrowserCache = cacheOk;
-let asr = null, actual = "";
-self.postMessage({ t: "cache", ok: cacheOk });
-async function cargar(modelo, disp) {
+const URL_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+let T = null, asr = null, actual = "";
+const post = o => self.postMessage(o);
+async function lib() {
+  if (T) return T;
+  post({ t: "etapa", txt: "Cargando la librería de transcripción…" });
+  T = await import(URL_LIB);
+  T.env.allowLocalModels = false;
+  let ok = false;
+  try { if (typeof caches !== "undefined") { await caches.open("transformers-cache"); ok = true; } } catch (e) {}
+  T.env.useBrowserCache = ok;
+  try { if (!self.crossOriginIsolated) T.env.backends.onnx.wasm.numThreads = 1; } catch (e) {}
+  post({ t: "cache", ok });
+  return T;
+}
+async function cargar(modelo, disp, movil) {
+  await lib();
   let device = disp;
   if (device === "auto") {
     device = "wasm";
-    try { if (navigator.gpu) { const a = await navigator.gpu.requestAdapter(); if (a) device = "webgpu"; } } catch (e) {}
+    if (!movil) {
+      try { if (navigator.gpu) { const a = await Promise.race([navigator.gpu.requestAdapter(), new Promise(r => setTimeout(() => r(null), 3000))]); if (a) device = "webgpu"; } } catch (e) {}
+    }
   }
-  const progreso = p => self.postMessage({ t: "progreso", p });
+  post({ t: "etapa", txt: "Preparando el modelo (" + (device === "webgpu" ? "tarjeta gráfica" : "procesador") + ")…", device });
+  const progreso = p => post({ t: "progreso", p });
   const opciones = d => ({ device: d, dtype: d === "webgpu" ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8", progress_callback: progreso });
-  try { asr = await pipeline("automatic-speech-recognition", modelo, opciones(device)); }
+  try { asr = await T.pipeline("automatic-speech-recognition", modelo, opciones(device)); }
   catch (e) {
     if (device !== "webgpu") throw e;
+    post({ t: "etapa", txt: "La tarjeta gráfica falló; cambiando a procesador…", device: "wasm" });
     device = "wasm";
-    asr = await pipeline("automatic-speech-recognition", modelo, opciones(device));
+    asr = await T.pipeline("automatic-speech-recognition", modelo, opciones(device));
   }
   actual = modelo + "|" + disp;
   return device;
@@ -222,18 +235,19 @@ self.onmessage = async ev => {
   const m = ev.data;
   try {
     if (m.t === "cargar") {
-      if (asr && actual === m.modelo + "|" + m.disp) { self.postMessage({ t: "listo", device: "ya cargado", n: m.n }); return; }
-      const device = await cargar(m.modelo, m.disp);
-      self.postMessage({ t: "listo", device, n: m.n });
+      if (asr && actual === m.modelo + "|" + m.disp) { post({ t: "listo", device: "ya cargado", n: m.n }); return; }
+      const device = await cargar(m.modelo, m.disp, m.movil);
+      post({ t: "listo", device, n: m.n });
     } else if (m.t === "segmento") {
       const out = await asr(m.audio, { language: "spanish", task: "transcribe", return_timestamps: false });
-      self.postMessage({ t: "texto", n: m.n, texto: (out && out.text || "").trim() });
+      post({ t: "texto", n: m.n, texto: (out && out.text || "").trim() });
     }
   } catch (e) {
-    self.postMessage({ t: "error", n: m.n, error: String(e && e.message || e) });
+    post({ t: "error", n: m.n, error: String(e && e.message || e) });
   }
 };
-self.postMessage({ t: "arrancado" });
+self.addEventListener("unhandledrejection", e => post({ t: "fallo", error: String(e.reason && e.reason.message || e.reason) }));
+post({ t: "arrancado" });
 </script>
 
 <script>
@@ -400,39 +414,64 @@ $("#btnDrive").onclick = async () => {
 
 // ---------- Whisper en un trabajador (no congela la página) ----------
 let worker = null, esperas = {}, contador = 0, modeloListo = "", bytesArchivos = {};
+let ultimaAct = 0, etapaTxt = "", mbTxt = "", dispUsado = "";
+function rechazarTodo(msg){ Object.values(esperas).forEach(e => e.rej(new Error(msg))); esperas = {}; }
 function crearWorker(){
   const codigo = $("#codigoWorker").textContent;
   const w = new Worker(URL.createObjectURL(new Blob([codigo], {type:"text/javascript"})), {type:"module"});
-  w.onmessage = ev => {
-    const m = ev.data;
-    if (m.t === "cache"){ $("#estadoCache").textContent = m.ok ? "✅ El modelo queda guardado en este navegador después de la primera descarga." : "⚠️ Abriste el archivo directo desde el computador: así el navegador no guarda el modelo y lo vuelve a descargar cada vez. Abre la versión publicada (https) para que quede guardado."; return; }
-    if (m.t === "progreso"){ const p = m.p||{}; if (p.status==="progress" && p.file){ bytesArchivos[p.file] = {l:p.loaded||0, t:p.total||0}; let l=0,t=0; Object.values(bytesArchivos).forEach(x=>{l+=x.l;t+=x.t;}); $("#barraModelo").classList.remove("oculto"); $("#barraModelo div").style.width = (t? l/t*100 : 0)+"%"; $("#estadoModelo").textContent = "Descargando modelo… "+(l/1048576).toFixed(0)+" de "+(t/1048576).toFixed(0)+" MB"; } return; }
+  w.onmessage = crearWorker.alMensaje = ev => {
+    const m = ev.data; ultimaAct = Date.now(); if (m.t === "arrancado") arranco = true;
+    if (m.t === "cache"){ $("#estadoCache").textContent = m.ok ? "✅ El modelo queda guardado en este navegador después de la primera descarga." : "⚠️ Abriste el archivo directo desde el equipo: así el navegador no guarda el modelo y lo vuelve a descargar cada vez. Abre la versión publicada (https) para que quede guardado."; return; }
+    if (m.t === "etapa"){ etapaTxt = m.txt; if (m.device) dispUsado = m.device; return; }
+    if (m.t === "progreso"){ const p = m.p||{}; if (p.status==="progress" && p.file){ bytesArchivos[p.file] = {l:p.loaded||0, t:p.total||0}; let l=0,t=0; Object.values(bytesArchivos).forEach(x=>{l+=x.l;t+=x.t;}); $("#barraModelo").classList.remove("oculto"); $("#barraModelo div").style.width = (t? l/t*100 : 0)+"%"; etapaTxt = "Descargando modelo…"; mbTxt = (l/1048576).toFixed(0)+" de "+(t/1048576).toFixed(0)+" MB"; } else if (p.status==="done"){ etapaTxt = "Preparando el modelo…"; } return; }
+    if (m.t === "fallo"){ rechazarTodo(m.error || "Error al cargar"); return; }
     if (m.t === "arrancado") return;
     const e = esperas[m.n]; if (!e) return; delete esperas[m.n];
     if (m.t === "error") e.rej(new Error(m.error)); else e.res(m);
   };
-  w.onerror = ev => { const msg = ev.message || "No se pudo iniciar el transcriptor"; Object.values(esperas).forEach(e => e.rej(new Error(msg))); esperas = {}; try{ w.terminate(); }catch(x){} worker = null; modeloListo = ""; };
+  w.onerror = ev => { ev.preventDefault && ev.preventDefault(); rechazarTodo(ev.message || "No se pudo cargar la librería de transcripción (revisa la señal)"); try{ w.terminate(); }catch(x){} worker = null; modeloListo = ""; };
+  return w;
+}
+let arranco = false;
+$("#verClave").onclick = () => { const i = $("#claveScript"); i.type = i.type === "password" ? "text" : "password"; };
+/* Modo compatible: si el navegador no arranca el trabajador, el mismo código corre en la página */
+function crearHiloPrincipal(){
+  const codigo = $("#codigoWorker").textContent;
+  const w = { onmessage:null, onerror:null, terminate(){}, postMessage:(m)=>setTimeout(()=>falso.onmessage && falso.onmessage({data:m}),0) };
+  const falso = { onmessage:null, crossOriginIsolated: self.crossOriginIsolated, addEventListener(){}, postMessage:(m)=>setTimeout(()=>w.onmessage && w.onmessage({data:m}),0) };
+  new Function("self", codigo)(falso);
   return w;
 }
 function pedirWorker(msg, transfer){ return new Promise((res, rej) => { const n = ++contador; esperas[n] = {res, rej}; worker.postMessage({...msg, n}, transfer||[]); }); }
-async function asegurarModelo(){
+async function asegurarModelo(forzarWasm){
   const modelo = localStorage.getItem("tc_modelo") || MODELO_DEF;
-  const disp = localStorage.getItem("tc_disp") || "auto";
+  const disp = forzarWasm ? "wasm" : (localStorage.getItem("tc_disp") || "auto");
   if (worker && modeloListo === modelo+"|"+disp) return;
-  if (!worker) worker = crearWorker();
-  bytesArchivos = {};
-  $("#estadoModelo").textContent = "Cargando modelo…";
-  const t0 = Date.now();
+  if (!worker){ arranco = false; worker = crearWorker(); const t = Date.now(); while (!arranco && worker && Date.now()-t < 8000) await new Promise(r=>setTimeout(r,200));
+    if (!arranco){ try{ worker && worker.terminate(); }catch(x){} const h = crearHiloPrincipal(); h.onmessage = crearWorker.alMensaje; worker = h; aviso("Uso el modo compatible de este navegador: la página puede ir más lenta mientras transcribe.", "", 7000); } }
+  bytesArchivos = {}; etapaTxt = "Iniciando…"; mbTxt = ""; dispUsado = disp === "auto" ? "" : disp;
+  const t0 = Date.now(); ultimaAct = t0;
+  let porTiempo = false;
+  const reloj = setInterval(() => {
+    const seg = Math.round((Date.now()-t0)/1000);
+    $("#estadoModelo").textContent = etapaTxt + (mbTxt ? " " + mbTxt : "") + " · " + seg + " s";
+    const quieto = (Date.now()-ultimaAct)/1000, limite = dispUsado === "webgpu" ? 60 : 180;
+    if (quieto > limite){ porTiempo = true; clearInterval(reloj); try{ worker.terminate(); }catch(x){} worker = null; modeloListo = ""; rechazarTodo("tiempo"); }
+  }, 1000);
   try{
-    const r = await pedirWorker({t:"cargar", modelo, disp});
+    const r = await pedirWorker({t:"cargar", modelo, disp, movil: MOVIL});
+    clearInterval(reloj);
     modeloListo = modelo+"|"+disp;
     $("#barraModelo").classList.add("oculto");
     $("#estadoModelo").textContent = "Modelo listo ("+(r.device==="webgpu"?"tarjeta gráfica":r.device==="wasm"?"procesador":r.device)+")";
     $("#infoModelo").textContent = "Cargó en "+Math.round((Date.now()-t0)/1000)+" s · "+$("#modelo").selectedOptions[0].textContent;
   }catch(e){
+    clearInterval(reloj);
     $("#barraModelo").classList.add("oculto");
+    if (!forzarWasm && dispUsado === "webgpu"){ try{ worker && worker.terminate(); }catch(x){} worker = null; modeloListo = ""; aviso("La tarjeta gráfica no respondió; sigo con el procesador.", "", 6000); return asegurarModelo(true); }
     $("#estadoModelo").textContent = "No cargó el modelo";
-    throw new Error("No se pudo cargar el modelo de transcripción ("+e.message+"). Si estás en la red de la empresa, puede estar bloqueando huggingface.co o cdn.jsdelivr.net: mira «Si no carga el modelo» en Ajustes y ayuda.");
+    if (porTiempo) throw new Error("La carga del modelo se quedó quieta más de 3 minutos. Revisa la señal (mejor con Wi-Fi) y vuelve a tocar «Transcribir pendientes».");
+    throw new Error("No se pudo cargar el modelo de transcripción ("+e.message+"). Revisa la señal y vuelve a intentar. En la red de la empresa puede estar bloqueado huggingface.co o cdn.jsdelivr.net: mira «Si no carga el modelo» en Ajustes y ayuda.");
   }
 }
 $("#modelo").value = localStorage.getItem("tc_modelo") || MODELO_DEF;
