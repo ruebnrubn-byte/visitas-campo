@@ -269,6 +269,11 @@ body.dictOn .toast{bottom:190px}
 #dictCard .dmenu button{border:0;background:#fff;text-align:left;font:inherit;font-size:15px;padding:12px 16px;border-bottom:1px solid #eef1ef;color:var(--tx);cursor:pointer}
 #dictCard .dmenu button:last-child{border-bottom:0}
 #dictCard .dmenu .dbor{color:var(--bad)}
+#dictCard .dfotos{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+#dictCard .dfotos .photos{margin-top:0}
+#dictCard .dfmas{width:64px;height:64px;border:1px dashed #a9c8b4;border-radius:8px;background:var(--gl);color:var(--g);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#dictCard .dftl{font-size:12px;color:var(--mu);margin-top:8px}
+#dictCard .dnota.dult{border:2px solid var(--g2)}
 @media (min-width:900px){#dictBar{bottom:0;left:212px}body.dictOn .toast{bottom:130px}}
 @media print{#dictBar,#dictCard{display:none!important}}
 </style>
@@ -1834,13 +1839,19 @@ render();initDir();
     const lista=(await notas()).filter(a=>a.vid===v.id).sort((a,b)=>a.creado.localeCompare(b.creado));
     const pend=(await notas()).filter(a=>!a.subido).length;
     const tn=tipoNota(v), faltaTipo=!tn, faltaFinca=!String(v.finca||'').trim();
+    const grab=rec&&rec.state!=='inactive', ultId=lista.length?lista[lista.length-1].id:'';
+    const finp=id=>`<input type="file" accept="image/*" capture="environment" data-dfoto="${id}">`;
+    const fotosNota=a=>{const F=a.fotos||[],ult=a.id===ultId&&!grab;if(!F.length&&!ult)return '';
+      return `<div class="dftl">Fotos de esta nota (${F.length})</div><div class="dfotos"><div class="photos">${F.map((f,j)=>`<div><img src="${f}" alt=""><button type="button" data-dict="fdel" data-j="${j}" aria-label="Quitar foto">×</button></div>`).join('')}</div>${grab?'':`<label class="dfmas filebtn"><span>📷</span>+ foto${finp(a.id)}</label>`}</div>`
+        +(ult?`<label class="btn full filebtn" style="margin-top:10px">📷 Tomar foto${finp(a.id)}</label>`:'')};
     c.innerHTML=`<h2>🎙️ Notas de voz de la visita (${lista.length})</h2>
       <p class="muted" style="margin:10px 0 0">${faltaTipo?'Elige MIRFE o MIPE en la barra de abajo':'Próxima nota: '+esc(tn)} · ${esc(v.finca||'escribe la finca en General')} · ${fdate(v.fecha)} · ${esc(v.numero)}</p>
       ${faltaFinca?'<p class="muted" style="color:var(--bad);margin:6px 0 0">Escribe la finca en General antes de dictar.</p>':''}
-      <div class="dnotas">${lista.map(a=>`<div class="dnota" data-id="${a.id}">
+      <div class="dnotas">${lista.map(a=>`<div class="dnota${a.id===ultId&&!grab?' dult':''}" data-id="${a.id}">
           <div class="dnh"><b>${esc(a.tipo)} · ${esc(a.hora)} · ${a.dur?mmss(a.dur):'—'}${a.deLista?'<span class="tagl">desde la lista</span>':''}</b><span class="dest ${a.subido?'ok':''}">${a.subido?'Subida':'Sin subir'}</span></div>
           <div class="dply"><audio controls preload="none"></audio><button type="button" class="dmas" data-dict="menu" aria-label="Más opciones">⋮</button>
-            <div class="dmenu" hidden><button type="button" data-dict="compartir">Compartir</button><button type="button" data-dict="subir1">Subir a Drive</button><button type="button" data-dict="bajar">Descargar</button><button type="button" data-dict="borrar" class="dbor">Borrar</button></div></div>
+            <div class="dmenu" hidden><button type="button" data-dict="compartir">Compartir</button><button type="button" data-dict="subir1">Subir a Drive</button><button type="button" data-dict="foto"${grab?' disabled':''}>Agregar foto</button><button type="button" data-dict="bajar">Descargar</button><button type="button" data-dict="borrar" class="dbor">Borrar</button></div></div>
+          ${fotosNota(a)}
         </div>`).join('')||'<p class="muted" style="margin:10px 0 0">Todavía no hay notas de voz en esta visita. Toca el botón redondo de abajo y habla.</p>'}</div>
       <p class="muted" style="margin:10px 0 0">${pend?pend+' nota(s) por subir: se suben desde ☁ arriba.':'Las notas se suben a Drive desde ☁ arriba.'}</p>`;
     lista.forEach(a=>{const au=c.querySelector(`.dnota[data-id="${a.id}"] audio`);if(au){au.src=URL.createObjectURL(a.blob);au.onloadedmetadata=()=>{if(!a.dur&&isFinite(au.duration)){a.dur=au.duration;guardarNota(a)}}}});
@@ -1867,7 +1878,7 @@ render();initDir();
     try{if('wakeLock' in navigator)wl=await navigator.wakeLock.request('screen')}catch(e){}
     try{actx=new AudioContext();const an=actx.createAnalyser();an.fftSize=512;actx.createMediaStreamSource(flujo).connect(an);const b=new Uint8Array(512);
       const paso=()=>{an.getByteTimeDomainData(b);let m=0;for(const x of b)m=Math.max(m,Math.abs(x-128));q('#dbNivel div').style.width=Math.min(100,m/128*160)+'%';anim=requestAnimationFrame(paso)};paso()}catch(e){}
-    q('#dbBtn').classList.add('on');q('#dbBtn').setAttribute('aria-label','Detener');q('#dbAyuda').textContent='Toca para detener';q('#dbPausa').hidden=false;q('#dbPausa').textContent='Pausar';etiqueta();
+    q('#dbBtn').classList.add('on');q('#dbBtn').setAttribute('aria-label','Detener');q('#dbAyuda').textContent='Toca para detener';q('#dbPausa').hidden=false;q('#dbPausa').textContent='Pausar';etiqueta();pintarTarjeta();
   }
   const seg=()=>acum+(rec&&rec.state==='recording'?(Date.now()-ini)/1000:0);
   function detener(){
@@ -1879,7 +1890,7 @@ render();initDir();
   async function cerrar(meta,dur,recuperada){
     const tr=(await req(ddb.transaction('trozos').objectStore('trozos').index('ses').getAll(meta.ses))).sort((a,b)=>a.t-b.t);
     if(tr.length){const blob=new Blob(tr.map(x=>x.blob),{type:meta.mime||'audio/webm'});
-      await guardarNota({id:meta.ses,vid:meta.vid,numero:meta.numero,tipo:meta.tipo,deLista:!!meta.deLista,bloque:meta.bloque||'',finca:meta.finca,fecha:meta.fecha,hora:meta.hora,creado:meta.creado,mime:blob.type,dur:dur||0,blob,subido:false,recuperada:!!recuperada})}
+      await guardarNota({id:meta.ses,vid:meta.vid,numero:meta.numero,tipo:meta.tipo,deLista:!!meta.deLista,bloque:meta.bloque||'',finca:meta.finca,fecha:meta.fecha,hora:meta.hora,creado:meta.creado,mime:blob.type,dur:dur||0,blob,subido:false,recuperada:!!recuperada,fotos:[]})}
     const t=ddb.transaction(['trozos','sesiones'],'readwrite');const ks=await req(t.objectStore('trozos').index('ses').getAllKeys(meta.ses));
     ks.forEach(k=>t.objectStore('trozos').delete(k));t.objectStore('sesiones').delete(meta.ses);await fin(t);
     if(!recuperada){rec=null;flujo=null;ses=null;q('#dbTiempo').textContent='00:00';toast(tr.length?'🎙️ Nota de voz guardada':'No se grabó audio')}
@@ -1918,14 +1929,20 @@ render();initDir();
       if(!cfg().url){subir(p[0]);return}b.disabled=true;let ok=0;for(let i=0;i<p.length;i++){b.textContent='Subiendo '+(i+1)+' de '+p.length+'…';if(await subir(p[i],true))ok++}
       toast(ok===p.length?'✅ '+ok+' nota(s) subidas a Drive':'Se subieron '+ok+' de '+p.length+'. Intenta de nuevo con mejor señal');await contarPendientes();if(q('#cloudpanel'))openCloud();pintarTarjeta()}
     else if(ac==='subir1'&&a){if(await subir(a))toast('✅ Subida a Drive');contarPendientes();pintarTarjeta()}
+    else if(ac==='foto'&&a){const i=document.querySelector(`#dictCard .dnota[data-id="${a.id}"] input[data-dfoto]`);if(i)i.click()}
+    else if(ac==='fdel'&&a){if(confirm('¿Quitar esta foto de la nota de las '+a.hora+'?')){(a.fotos||[]).splice(+b.dataset.j,1);await guardarNota(a);pintarTarjeta()}}
     else if(ac==='compartir'&&a)compartir(a);
     else if(ac==='bajar'&&a)bajar(a);
-    else if(ac==='borrar'&&a){if(confirm('¿Borrar esta nota de voz de las '+a.hora+'?'+(a.subido?'':'\nTodavía no está subida a Drive: se perderá.'))){await borrarNota(a.id);contarPendientes();pintarTarjeta()}}
+    else if(ac==='borrar'&&a){if(confirm('¿Borrar esta nota de voz de las '+a.hora+'?'+((a.fotos||[]).length?'\nTambién se borran sus '+a.fotos.length+' foto(s) de la nota (las que ya pegaste en un punto se quedan).':'')+(a.subido?'':'\nTodavía no está subida a Drive: se perderá.'))){await borrarNota(a.id);contarPendientes();pintarTarjeta()}}
     else if(ac==='verclave'){const i=q('#dictClave');if(i)i.type=i.type==='password'?'text':'password'}
     else if(ac==='guardarcfg'){localStorage.setItem('dict_url',q('#dictUrl').value.trim());localStorage.setItem('dict_clave',q('#dictClave').value);toast('Guardado');pintarTarjeta()}
     else if(ac==='probar'){localStorage.setItem('dict_url',q('#dictUrl').value.trim());localStorage.setItem('dict_clave',q('#dictClave').value);
       try{const r=await fetch(cfg().url+'?accion=ping&clave='+encodeURIComponent(cfg().clave));const j=await r.json();toast(j.ok?'✅ Conexión correcta':'❌ '+(j.error||'Error'))}catch(x){toast('❌ Sin respuesta: revisa la señal y la dirección')}}
   },true);
+  document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!t.dataset.dfoto||!t.files||!t.files[0])return;
+    const a=(await notas()).find(x=>x.id===t.dataset.dfoto);if(!a){t.value='';return}
+    try{const f=await compress(t.files[0]);(a.fotos=a.fotos||[]).push(f);await guardarNota(a);toast('📷 Foto ligada a la nota de las '+a.hora)}catch(x){toast('No se pudo leer la foto')}
+    t.value='';pintarTarjeta()});
   q('#dbBtn').addEventListener('click',()=>{if(rec&&rec.state!=='inactive')detener();else empezar()});
   q('#dbPausa').addEventListener('click',()=>{if(!rec)return;if(rec.state==='recording'){acum=seg();rec.pause();q('#dbPausa').textContent='Seguir'}else if(rec.state==='paused'){ini=Date.now();rec.resume();q('#dbPausa').textContent='Pausar'}});
   window.addEventListener('beforeunload',e=>{if(rec&&rec.state!=='inactive'){e.preventDefault();e.returnValue=''}});
@@ -1937,7 +1954,7 @@ render();initDir();
   function fechaDe(t){t=String(t||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);if(m)return m[1]+'-'+p2(+m[2])+'-'+p2(+m[3]);
     m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(t);if(m)return m[3]+'-'+p2(+m[2])+'-'+p2(+m[1]);return ''}
   function respDe(t){const n=nrm(t);if(!n)return{respTipo:'Finca',resp:'Finca'};if(n.startsWith('APOYO'))return{respTipo:'Apoyo fincas',resp:'Apoyo fincas'};if(n==='FINCA')return{respTipo:'Finca',resp:'Finca'};return{respTipo:'Otro',resp:String(t).trim()}}
-  const ETQ={'ACTA':'acta','OBJETIVO':'objetivo','ATENDIO':'atendio','ATENDIDO POR':'atendio','PUNTO':'punto','OBS':'obs','OBSERVACION':'obs','OBSERVACIONES':'obs','REC':'rec','RECOMENDACION':'rec','SEGUIMIENTO':'seg','TAREA ANTERIOR':'seg','OBS GENERAL':'obsgen','OBSERVACIONES GENERALES':'obsgen','REC GENERAL':'recgen','RECOMENDACIONES GENERALES':'recgen','COMPROMISO':'comp','COMPROMISO GENERAL':'comp','PROXIMA':'prox','PROXIMA VISITA':'prox'};
+  const ETQ={'ACTA':'acta','OBJETIVO':'objetivo','ATENDIO':'atendio','ATENDIDO POR':'atendio','PUNTO':'punto','OBS':'obs','OBSERVACION':'obs','OBSERVACIONES':'obs','REC':'rec','RECOMENDACION':'rec','SEGUIMIENTO':'seg','TAREA ANTERIOR':'seg','OBS GENERAL':'obsgen','OBSERVACIONES GENERALES':'obsgen','REC GENERAL':'recgen','RECOMENDACIONES GENERALES':'recgen','COMPROMISO':'comp','COMPROMISO GENERAL':'comp','PROXIMA':'prox','PROXIMA VISITA':'prox','AUDIO':'audio','NOTA DE VOZ':'audio'};
   function leerActa(texto,v){
     const r={acta:'',objetivo:'',atendio:'',cargoFin:'',puntos:[],seg:[],obsGen:'',recGen:'',comp:[],prox:'',nolei:[]};
     let pt=null,ult=null;
@@ -1962,6 +1979,8 @@ render();initDir();
       else if(k==='recgen'){r.recGen=val;ult={o:r,c:'recGen'}}
       else if(k==='comp'){r.comp.push({accion:pz[0]||'',resp:pz[1]||'',fecha:fechaDe(pz[2])});ult=null}
       else if(k==='prox'){r.prox=fechaDe(val);ult=null}
+      else if(k==='audio'){const hs=(val.match(/\d{1,2}[:.h]\d{2}/g)||[]).map(h=>{const[a,b]=h.split(/[:.h]/);return p2(+a)+':'+b});
+        if(pt&&hs.length){pt.audios=(pt.audios||[]).concat(hs)}else r.nolei.push(l.trim());ult=null}
     });
     // emparejar seguimiento con las tareas de la visita anterior
     const S=v.seguimiento||[];
@@ -1982,14 +2001,23 @@ render();initDir();
     if(r.recGen)li.push('Recomendaciones generales');
     if(r.prox)li.push('Próxima visita: '+fdate(r.prox));
     const av=[];
+    if(r.puntos.some(p=>p.audios)){fotosDeAudios(r,v);
+      r.puntos.forEach((p,i)=>{if(!p.audios)return;const ub=p.general?'General':'Bloque '+(p.bloque||'—');
+        li.push('Punto '+(i+1)+' · '+esc(ub)+': '+(p.fotosAudio.length?p.fotosAudio.length+' foto(s) (nota '+p.audios.join(', ')+')':'sin fotos'));
+        p.audSin.forEach(h=>av.push('«AUDIO: '+h+'» no coincide con ninguna nota de voz de esta visita. El punto '+(i+1)+' entra sin esas fotos.'))})}
     if(r.acta&&nrmTxt(r.acta)!==nrmTxt(v.numero))av.push('El texto dice acta '+esc(r.acta)+', pero estás en la visita '+esc(v.numero)+'.');
     segNo.forEach(s=>av.push('No encontré en esta visita la tarea anterior «'+esc(s.tarea.slice(0,60))+'»'+(s.idx>=0?' (falta el estado)':'')+': no se marca.'));
     if(r.nolei.length)av.push(r.nolei.length+' línea(s) sin etiqueta que no se usan: «'+esc(r.nolei[0].slice(0,50))+'»…');
     return {li,av,vacio:!li.length};
   }
-  let actaLeida=null;
-  function abrirPegar(){
+  let actaLeida=null, notasVis=[];
+  /* fotos de las notas de voz: cada punto con "AUDIO: HH:MM" toma las fotos de las notas de esta visita grabadas a esa hora */
+  function fotosDeAudios(r,v){r.puntos.forEach(p=>{if(!p.audios)return;p.fotosAudio=[];p.audSin=[];
+    p.audios.forEach(h=>{const ns=notasVis.filter(a=>a.vid===v.id&&a.hora===h);if(!ns.length){p.audSin.push(h);return}
+      ns.forEach(a=>(a.fotos||[]).forEach(f=>{if(!p.fotosAudio.includes(f))p.fotosAudio.push(f)}))})})}
+  async function abrirPegar(){
     const v=visita();if(!v)return;
+    try{notasVis=(await notas()).filter(a=>a.vid===v.id)}catch(e){notasVis=[]}
     q('#sheet').innerHTML=`<div class="sheetbg"><div class="sheet" id="pegarPanel">
       <h2>Pegar acta<button type="button" data-dict="pacerrar" aria-label="Cerrar">×</button></h2>
       <p class="muted" style="margin:0">Pega aquí el texto que te pasó Claude. Nada se guarda hasta que tocas «Llenar la visita».</p>
@@ -2005,7 +2033,7 @@ render();initDir();
     if(!actaLeida){box.innerHTML='';ok.disabled=true;return}
     const s=resumenActa(actaLeida,v);ok.disabled=s.vacio;
     box.innerHTML=(s.vacio?'<div class="ro" style="margin-top:10px">No encontré nada para llenar. Revisa que las líneas empiecen con PUNTO:, OBS:, REC:, etc.</div>'
-      :`<div class="ro" style="margin-top:10px;background:#e7f6ed;border-left:4px solid var(--ok)"><b>Esto se va a llenar:</b><br>${s.li.map(x=>'✓ '+x).join('<br>')}<br><span class="muted">Los puntos se agregan a los que ya tengas. Finca, fecha, fotos y lista de chequeo no cambian.</span></div>`)
+      :`<div class="ro" style="margin-top:10px;background:#e7f6ed;border-left:4px solid var(--ok)"><b>Esto se va a llenar:</b><br>${s.li.map(x=>'✓ '+x).join('<br>')}<br><span class="muted">Los puntos se agregan a los que ya tengas. Finca, fecha y lista de chequeo no cambian.</span></div>`)
       +(s.av.length?`<div class="ro" style="margin-top:8px;border-left:4px solid #b45309">${s.av.map(x=>'⚠️ '+x).join('<br>')}</div>`:'');
   }
   function llenarVisita(){
@@ -2013,7 +2041,8 @@ render();initDir();
     const sumar=(a,b)=>a&&b&&a.trim()!==b.trim()?a.trim()+'\n'+b:(b||a);
     if(r.objetivo)v.objetivo=sumar(v.objetivo,r.objetivo);
     if(r.atendio){v.atendio=r.atendio;if(r.cargoFin)v.cargoFin=r.cargoFin}
-    r.puntos.forEach(p=>{if(p.sinComp){p.rec='';p.fechaComp='';p.respTipo='';p.resp=''}v.puntos.push(p)});
+    r.puntos.forEach(p=>{if(p.sinComp){p.rec='';p.fechaComp='';p.respTipo='';p.resp=''}
+      if(p.fotosAudio)p.fotos=p.fotos.concat(p.fotosAudio);delete p.audios;delete p.fotosAudio;delete p.audSin;v.puntos.push(p)});
     const S=v.seguimiento||[];
     r.seg.forEach(s=>{if(s.idx>=0&&s.estado){const x=S[s.idx];x.estado=s.estado;if(s.estado==='reprog'&&s.nuevaFecha)x.nuevaFecha=s.nuevaFecha;if(s.nota)x.nota=s.nota;delete x.fromPost}});
     if(r.obsGen)v.obsGen=sumar(v.obsGen,r.obsGen);
