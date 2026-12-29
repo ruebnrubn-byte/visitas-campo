@@ -240,7 +240,8 @@ header button.cloud[data-s=warn]{background:#f2b84b;color:#3b2a00}header button.
 #dictBar[hidden]{display:none}
 #dictBar .dbin{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px}
 #dictBar .dbinfo{flex:1;min-width:0}
-#dictBar .dbtipo{display:inline-flex;border:1px solid var(--bd);border-radius:999px;overflow:hidden}
+#dictBar .dbtl{display:inline-block;font-size:12px;color:var(--mu);margin-right:6px;vertical-align:middle}
+#dictBar .dbtipo{vertical-align:middle;display:inline-flex;border:1px solid var(--bd);border-radius:999px;overflow:hidden}
 #dictBar .dbtipo button{border:0;background:#fff;color:var(--mu);font:inherit;font-size:13px;font-weight:700;padding:6px 14px;min-height:32px}
 #dictBar .dbtipo button.on{background:var(--g);color:#fff}
 #dictBar .dbtipo button:disabled{opacity:.7}
@@ -260,7 +261,14 @@ body.dictOn .toast{bottom:190px}
 #dictCard .dnh{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px}
 #dictCard .dest{font-size:12px;padding:2px 9px;border-radius:10px;background:var(--gl);color:var(--tx)}
 #dictCard .dest.ok{background:#dff3e7;color:var(--g)}
-#dictCard audio{width:100%;height:36px;margin:8px 0 6px}
+#dictCard .dply{position:relative;display:flex;align-items:center;gap:8px;margin:8px 0 2px}
+#dictCard audio{flex:1;min-width:0;height:36px}
+#dictCard .dmas{flex:0 0 auto;width:40px;height:40px;border:1px solid var(--bd);border-radius:10px;background:#fff;font-size:22px;line-height:1;color:var(--tx);cursor:pointer}
+#dictCard .dmenu{position:absolute;right:0;top:46px;z-index:8;background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);display:flex;flex-direction:column;min-width:170px;overflow:hidden}
+#dictCard .dmenu[hidden]{display:none}
+#dictCard .dmenu button{border:0;background:#fff;text-align:left;font:inherit;font-size:15px;padding:12px 16px;border-bottom:1px solid #eef1ef;color:var(--tx);cursor:pointer}
+#dictCard .dmenu button:last-child{border-bottom:0}
+#dictCard .dmenu .dbor{color:var(--bad)}
 @media (min-width:900px){#dictBar{bottom:0;left:212px}body.dictOn .toast{bottom:130px}}
 @media print{#dictBar,#dictCard{display:none!important}}
 </style>
@@ -1764,7 +1772,7 @@ render();initDir();
 <div id="dictBar" class="noprint" hidden>
   <div class="dbin">
     <div class="dbinfo">
-      <div class="dbtipo"><button type="button" data-dict="btipo" data-t="MIRFE">MIRFE</button><button type="button" data-dict="btipo" data-t="MIPE">MIPE</button></div>
+      <div class="dbtl">Nota</div><div class="dbtipo"><button type="button" data-dict="btipo" data-t="MIRFE">MIRFE</button><button type="button" data-dict="btipo" data-t="MIPE">MIPE</button></div>
       <div id="dbTiempo">00:00</div>
       <div id="dbNivel"><div></div></div>
       <div id="dbAyuda">Toca para dictar</div>
@@ -1795,48 +1803,52 @@ render();initDir();
   async function borrarNota(id){const t=ddb.transaction('notas','readwrite');t.objectStore('notas').delete(id);return fin(t)}
   const cfg=()=>({url:(localStorage.getItem('dict_url')||'').trim(),clave:localStorage.getItem('dict_clave')||''});
   const visita=()=>{try{return (typeof V==='function')?V():null}catch(e){return null}};
+  /* Tipo de la NOTA (MIRFE/MIPE): por defecto el de la visita; el botón de la grabadora lo cambia solo para las notas, no toca la visita */
+  const tipoNota=v=>v?(localStorage.getItem('dict_tipo_'+v.id)||v.tipoVisita||''):'';
 
   /* ----- Barra fija abajo y tarjeta en "Puntos" ----- */
   function alRender(){
     const enVisita=!!(typeof cur!=='undefined'&&cur&&(typeof consolView==='undefined'||!consolView));
     const grabando=rec&&rec.state!=='inactive';
     const bar=q('#dictBar');
-    const tabOk=typeof tab!=='undefined'&&(tab==='puntos'||tab==='lista');
+    const tabOk=typeof tab!=='undefined'&&tab==='grabadora';
     bar.hidden=!((enVisita&&tabOk)||grabando);
     document.body.classList.toggle('dictOn',!bar.hidden);
-    if(!grabando)q('#dbAyuda').textContent=(typeof tab!=='undefined'&&tab==='lista')?'Toca para dictar · queda anotada en la lista':'Toca para dictar';
+    if(!grabando)q('#dbAyuda').textContent='Toca para dictar';
     etiqueta();
-    if(enVisita&&typeof tab!=='undefined'&&tab==='puntos'){
-      const m=q('#main');if(m&&!q('#dictCard')){const d=document.createElement('div');d.id='dictCard';d.className='card noprint';m.prepend(d)}
+    if(enVisita&&typeof tab!=='undefined'&&tab==='general'){const v=visita();if(v&&v.tipoVisita){const tb=q('#main .tv [data-act="tv"]');const c=tb&&tb.closest('.card');if(c)c.remove()}}
+    contarPendientes();
+    const tb=q('#tabs');if(tb)tb.querySelectorAll('button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+    if(enVisita&&typeof tab!=='undefined'&&tab==='grabadora'){
+      const m=q('#main');if(m&&!q('#dictCard')){m.innerHTML='<div id="dictCard" class="card noprint"></div>';window.scrollTo(0,0)}
       pintarTarjeta();
     }
   }
   function etiqueta(){
-    const v=visita(), t=ses?ses.tipo:(v&&v.tipoVisita)||'', grab=rec&&rec.state!=='inactive';
+    const v=visita(), t=ses?ses.tipo:tipoNota(v), grab=rec&&rec.state!=='inactive';
     document.querySelectorAll('#dictBar [data-dict="btipo"]').forEach(b=>{b.classList.toggle('on',b.dataset.t===t);b.disabled=!!grab});
   }
   async function pintarTarjeta(){
     const c=q('#dictCard');if(!c)return;const v=visita();if(!v)return;
     const lista=(await notas()).filter(a=>a.vid===v.id).sort((a,b)=>a.creado.localeCompare(b.creado));
     const pend=(await notas()).filter(a=>!a.subido).length;
-    const faltaTipo=!v.tipoVisita, faltaFinca=!String(v.finca||'').trim();
-    c.innerHTML=`<h2>🎙️ Dictar puntos de la visita</h2>
-      <button type="button" class="btn full" data-dict="subir">⬆️ Subir pendientes a Drive${pend?' ('+pend+')':''}</button>
-      <p class="muted" style="margin:10px 0 0">${faltaTipo?'Elige MIRFE o MIPE en la barra de abajo':esc(v.tipoVisita)} · ${esc(v.finca||'escribe la finca en General')} · ${fdate(v.fecha)} · ${esc(v.numero)}</p>
+    const tn=tipoNota(v), faltaTipo=!tn, faltaFinca=!String(v.finca||'').trim();
+    c.innerHTML=`<h2>🎙️ Notas de voz de la visita (${lista.length})</h2>
+      <p class="muted" style="margin:10px 0 0">${faltaTipo?'Elige MIRFE o MIPE en la barra de abajo':'Próxima nota: '+esc(tn)} · ${esc(v.finca||'escribe la finca en General')} · ${fdate(v.fecha)} · ${esc(v.numero)}</p>
       ${faltaFinca?'<p class="muted" style="color:var(--bad);margin:6px 0 0">Escribe la finca en General antes de dictar.</p>':''}
       <div class="dnotas">${lista.map(a=>`<div class="dnota" data-id="${a.id}">
-          <div class="dnh"><b>${esc(a.hora)} · ${a.dur?mmss(a.dur):'—'}${a.deLista?'<span class="tagl">desde la lista</span>':''}</b><span class="dest ${a.subido?'ok':''}">${a.subido?'Subida':'Sin subir'}</span></div>
-          <audio controls preload="none"></audio>
-          <div class="chips"><button type="button" class="chip" data-dict="compartir">Compartir</button><button type="button" class="chip" data-dict="subir1">Subir</button><button type="button" class="chip" data-dict="bajar">Descargar</button><button type="button" class="chip" data-dict="borrar" style="color:var(--bad)">Borrar</button></div>
+          <div class="dnh"><b>${esc(a.tipo)} · ${esc(a.hora)} · ${a.dur?mmss(a.dur):'—'}${a.deLista?'<span class="tagl">desde la lista</span>':''}</b><span class="dest ${a.subido?'ok':''}">${a.subido?'Subida':'Sin subir'}</span></div>
+          <div class="dply"><audio controls preload="none"></audio><button type="button" class="dmas" data-dict="menu" aria-label="Más opciones">⋮</button>
+            <div class="dmenu" hidden><button type="button" data-dict="compartir">Compartir</button><button type="button" data-dict="subir1">Subir a Drive</button><button type="button" data-dict="bajar">Descargar</button><button type="button" data-dict="borrar" class="dbor">Borrar</button></div></div>
         </div>`).join('')||'<p class="muted" style="margin:10px 0 0">Todavía no hay notas de voz en esta visita. Toca el botón redondo de abajo y habla.</p>'}</div>
-      ${cfg().url?'':'<p class="muted" style="margin:10px 0 0">Para subir a Drive, pega la dirección y la clave del receptor en ☁ Nube (arriba).</p>'}`;
+      <p class="muted" style="margin:10px 0 0">${pend?pend+' nota(s) por subir: se suben desde ☁ arriba.':'Las notas se suben a Drive desde ☁ arriba.'}</p>`;
     lista.forEach(a=>{const au=c.querySelector(`.dnota[data-id="${a.id}"] audio`);if(au){au.src=URL.createObjectURL(a.blob);au.onloadedmetadata=()=>{if(!a.dur&&isFinite(au.duration)){a.dur=au.duration;guardarNota(a)}}}});
   }
 
   /* ----- Grabar ----- */
   async function empezar(){
     const v=visita();if(!v){toast('Abre una visita para dictar');return}
-    if(!v.tipoVisita){toast('Elige MIRFE o MIPE en la barra de abajo');return}
+    if(!tipoNota(v)){toast('Elige MIRFE o MIPE en la barra de abajo');return}
     if(!String(v.finca||'').trim()){toast('Escribe la finca en General');return}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('Este navegador no deja grabar aquí. Usa Chrome actualizado.');return}
     try{flujo=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
@@ -1845,7 +1857,7 @@ render();initDir();
     try{rec=new MediaRecorder(flujo,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}catch(e){rec=new MediaRecorder(flujo)}
     const d=new Date();
     const enLista=typeof tab!=='undefined'&&tab==='lista';let L=null;try{L=enLista&&typeof curL==='function'?curL(v):null}catch(x){}
-    ses={ses:'d'+d.getTime(),vid:v.id,numero:v.numero,tipo:v.tipoVisita,deLista:enLista,bloque:L&&L.bloque?String(L.bloque):'',finca:String(v.finca).trim(),fecha:v.fecha||ymd(d),hora:p2(d.getHours())+':'+p2(d.getMinutes()),creado:d.toISOString(),mime:(rec.mimeType||mime||'audio/webm').split(';')[0]};
+    ses={ses:'d'+d.getTime(),vid:v.id,numero:v.numero,tipo:tipoNota(v),deLista:enLista,bloque:L&&L.bloque?String(L.bloque):'',finca:String(v.finca).trim(),fecha:v.fecha||ymd(d),hora:p2(d.getHours())+':'+p2(d.getMinutes()),creado:d.toISOString(),mime:(rec.mimeType||mime||'audio/webm').split(';')[0]};
     {const t=ddb.transaction('sesiones','readwrite');t.objectStore('sesiones').put(ses);await fin(t)}
     const meta=ses;
     rec.ondataavailable=ev=>{if(ev.data&&ev.data.size){const t=ddb.transaction('trozos','readwrite');t.objectStore('trozos').add({ses:meta.ses,t:Date.now(),blob:ev.data})}};
@@ -1895,14 +1907,16 @@ render();initDir();
     e.preventDefault();e.stopPropagation();
     const ac=b.dataset.dict, id=(b.closest('.dnota')||{}).dataset?.id;
     const a=id?(await notas()).find(x=>x.id===id):null;
-    if(ac==='btipo'){const v=visita();if(v&&!(rec&&rec.state!=='inactive')&&v.tipoVisita!==b.dataset.t){v.tipoVisita=b.dataset.t;try{loadSeg(v)}catch(x){}touch();alRender();toast('Visita marcada como '+b.dataset.t)}}
+    document.querySelectorAll('#dictCard .dmenu').forEach(m=>{if(ac!=='menu'||!b.parentNode.contains(m))m.hidden=true});
+    if(ac==='menu'){const m=b.parentNode.querySelector('.dmenu');if(m)m.hidden=!m.hidden;return}
+    if(ac==='btipo'){const v=visita();if(v&&!(rec&&rec.state!=='inactive')){localStorage.setItem('dict_tipo_'+v.id,b.dataset.t);alRender();toast('Las próximas notas quedan como '+b.dataset.t)}}
     else if(ac==='subir'){const p=(await notas()).filter(x=>!x.subido);if(!p.length){toast('No hay notas pendientes');return}
       if(!cfg().url){subir(p[0]);return}b.disabled=true;let ok=0;for(let i=0;i<p.length;i++){b.textContent='Subiendo '+(i+1)+' de '+p.length+'…';if(await subir(p[i],true))ok++}
-      toast(ok===p.length?'✅ '+ok+' nota(s) subidas a Drive':'Se subieron '+ok+' de '+p.length+'. Intenta de nuevo con mejor señal');pintarTarjeta()}
-    else if(ac==='subir1'&&a){if(await subir(a))toast('✅ Subida a Drive');pintarTarjeta()}
+      toast(ok===p.length?'✅ '+ok+' nota(s) subidas a Drive':'Se subieron '+ok+' de '+p.length+'. Intenta de nuevo con mejor señal');await contarPendientes();if(q('#cloudpanel'))openCloud();pintarTarjeta()}
+    else if(ac==='subir1'&&a){if(await subir(a))toast('✅ Subida a Drive');contarPendientes();pintarTarjeta()}
     else if(ac==='compartir'&&a)compartir(a);
     else if(ac==='bajar'&&a)bajar(a);
-    else if(ac==='borrar'&&a){if(confirm('¿Borrar esta nota de voz de las '+a.hora+'?'+(a.subido?'':'\nTodavía no está subida a Drive: se perderá.'))){await borrarNota(a.id);pintarTarjeta()}}
+    else if(ac==='borrar'&&a){if(confirm('¿Borrar esta nota de voz de las '+a.hora+'?'+(a.subido?'':'\nTodavía no está subida a Drive: se perderá.'))){await borrarNota(a.id);contarPendientes();pintarTarjeta()}}
     else if(ac==='guardarcfg'){localStorage.setItem('dict_url',q('#dictUrl').value.trim());localStorage.setItem('dict_clave',q('#dictClave').value);toast('Guardado');pintarTarjeta()}
     else if(ac==='probar'){localStorage.setItem('dict_url',q('#dictUrl').value.trim());localStorage.setItem('dict_clave',q('#dictClave').value);
       try{const r=await fetch(cfg().url+'?accion=ping&clave='+encodeURIComponent(cfg().clave));const j=await r.json();toast(j.ok?'✅ Conexión correcta':'❌ '+(j.error||'Error'))}catch(x){toast('❌ Sin respuesta: revisa la señal y la dirección')}}
@@ -1913,17 +1927,33 @@ render();initDir();
   document.addEventListener('visibilitychange',async()=>{if(rec&&rec.state!=='inactive'&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
 
   /* Se engancha al render() de la app sin cambiarlo */
+  /* Notas por subir: se muestran en el botón ☁ del encabezado */
+  let pendAud=0;
+  async function contarPendientes(){try{const n=(await notas()).filter(a=>!a.subido).length;if(n!==pendAud){pendAud=n;if(typeof paintCloud==='function')paintCloud();const bt=q('#dictSubir');if(bt)bt.textContent='⬆️ Subir notas de voz a Drive'+(n?' ('+n+')':'')}}catch(e){}}
+  if(typeof paintCloud==='function'){const pcOriginal=paintCloud;
+    paintCloud=function(){const r=pcOriginal.apply(this,arguments);try{const b=q('#cloudpill');if(b&&pendAud){b.textContent+=' · 🎙'+pendAud;if(b.dataset.s==='ok')b.dataset.s='warn'}}catch(e){}return r}}
   /* La conexión con Drive para los audios va en el panel ☁ Nube */
   if(typeof openCloud==='function'){const ocOriginal=openCloud;
     openCloud=function(){const r=ocOriginal.apply(this,arguments);try{const pnl=q('#cloudpanel');if(pnl&&!q('#dictCfg')){const d=document.createElement('div');d.id='dictCfg';
       d.innerHTML=`<h3 style="font-size:15px;color:var(--g);margin:16px 0 0;padding-top:12px;border-top:1px solid var(--bd)">🎙️ Audios a Google Drive</h3>
-        <p class="muted" style="margin:2px 0 0">Receptor de Drive para las notas de voz (es aparte de la conexión con Sheets).</p>
+        <p class="muted" style="margin:2px 0 0">${pendAud?'<b style="color:#b45309">'+pendAud+' nota(s) de voz por subir</b>':'Todas las notas de voz están subidas'}</p>
+        <button type="button" class="btn full" id="dictSubir" data-dict="subir" style="margin-top:8px">⬆️ Subir notas de voz a Drive${pendAud?' ('+pendAud+')':''}</button>
+        <p class="muted" style="margin:10px 0 0">Receptor de Drive para las notas de voz (es aparte de la conexión con Sheets).</p>
         <label>Dirección del receptor (termina en /exec)</label><input id="dictUrl" value="${esc(cfg().url)}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off">
         <label>Clave</label><input id="dictClave" value="${esc(cfg().clave)}" autocomplete="off">
         <div class="btns" style="margin-top:8px"><button type="button" class="btn sm" data-dict="guardarcfg">Guardar</button><button type="button" class="btn sm sec" data-dict="probar">Probar conexión</button></div>`;
       pnl.appendChild(d)}}catch(e){}return r}}
   const renderOriginal=render;
-  render=function(){const r=renderOriginal.apply(this,arguments);try{alRender()}catch(e){console.warn('dictado',e)}return r};
+  render=function(){
+    const g=typeof cur!=='undefined'&&cur&&typeof tab!=='undefined'&&tab==='grabadora';
+    let r;if(g)tab='general';
+    try{r=renderOriginal.apply(this,arguments)}finally{if(g)tab='grabadora'}
+    try{alRender()}catch(e){console.warn('dictado',e)}return r};
+  /* Pestaña nueva "Grabadora" entre Puntos y Lista */
+  (function(){const nav=q('#tabs');if(!nav||nav.querySelector('[data-tab="grabadora"]'))return;
+    const b=document.createElement('button');b.dataset.tab='grabadora';b.innerHTML='<b>🎙️</b>Grabadora';
+    const pb=nav.querySelector('[data-tab="puntos"]');if(pb&&pb.nextSibling)nav.insertBefore(b,pb.nextSibling);else nav.appendChild(b)})();
+  document.addEventListener('click',e=>{if(!e.target.closest('.dply'))document.querySelectorAll('#dictCard .dmenu').forEach(m=>m.hidden=true)});
 
   (async()=>{
     if(!window.indexedDB)return;
